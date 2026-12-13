@@ -1,0 +1,2406 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hanabi Deadlock — Telegram Mini App</title>
+    
+    <!-- Подключение Telegram WebApp SDK -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    
+    <!-- Подключение Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Шрифты: UNCAGE и Nunito Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,500;6..12,600;6..12,700&display=swap" rel="stylesheet">
+    <link href="https://fonts.cdnfonts.com/css/uncage" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Nunito Sans"', 'sans-serif'],
+                        display: ['"UNCAGE"', '"Nunito Sans"', 'sans-serif'],
+                    },
+                    colors: {
+                        deadlock: {
+                            bg: '#F6F4EE',
+                            btn: '#E4E2DC',
+                            btnHover: '#D9D6CE',
+                            surface: '#ECEAE3',
+                            border: '#D6D3CB',
+                            text: '#1C1C1B',
+                            muted: '#6B6963',
+                            accent: '#2B2B29',
+                            weapon: '#D97724',
+                            vitality: '#2E8540',
+                            spirit: '#7B42BC',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        html, body {
+            background-color: #F6F4EE;
+            color: #1C1C1B;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            overflow-x: hidden;
+        }
+
+        input {
+            user-select: text;
+        }
+
+        .menu-btn {
+            transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), 
+                        background-color 0.2s ease, 
+                        border-color 0.2s ease,
+                        box-shadow 0.2s ease;
+        }
+        
+        .menu-btn:active {
+            transform: scale(0.975);
+        }
+
+        @keyframes fadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-fade-up {
+            animation: fadeUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            opacity: 0;
+        }
+
+        .delay-1 { animation-delay: 0.04s; }
+        .delay-2 { animation-delay: 0.09s; }
+        .delay-3 { animation-delay: 0.14s; }
+    </style>
+</head>
+<body class="bg-deadlock-bg min-h-[100dvh] flex flex-col justify-between antialiased">
+
+    <div class="w-full max-w-md mx-auto px-5 pt-6 pb-8 flex-1 flex flex-col">
+        
+        <!-- Шапка приложения (Header) -->
+        <header class="flex items-center justify-between pb-5 border-b border-deadlock-border animate-fade-up">
+            <div class="flex items-center gap-3.5 cursor-pointer" onclick="navigateTo('home')">
+                <div class="w-11 h-11 rounded-full flex items-center justify-center shrink-0 shadow-sm ring-1 ring-deadlock-text/25">
+                    <svg class="w-11 h-11" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="50" cy="50" r="50" fill="#E4E2DC"/>
+                        <circle cx="50" cy="50" r="41" stroke="#1C1C1B" stroke-width="4.2"/>
+                        <line x1="50" y1="0" x2="50" y2="100" stroke="#1C1C1B" stroke-width="4.2"/>
+                        <line x1="0" y1="50" x2="100" y2="50" stroke="#1C1C1B" stroke-width="4.2"/>
+                        <line x1="21" y1="21" x2="79" y2="79" stroke="#1C1C1B" stroke-width="3.6"/>
+                        <line x1="79" y1="21" x2="21" y2="79" stroke="#1C1C1B" stroke-width="3.6"/>
+                        <path d="M 16 50 Q 50 18 84 50 Q 50 82 16 50 Z" fill="#1C1C1B"/>
+                        <circle cx="50" cy="50" r="13.5" fill="#E4E2DC"/>
+                        <circle cx="50" cy="50" r="7.5" fill="#1C1C1B"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="font-display text-2xl font-bold tracking-wider uppercase text-deadlock-text leading-none">
+                        HANABI <span class="text-deadlock-muted font-semibold">DEADLOCK</span>
+                    </h1>
+                    <p id="header-subtitle" class="text-xs text-deadlock-muted mt-1 tracking-wide">
+                        Проводник по игре
+                    </p>
+                </div>
+            </div>
+
+            <div id="header-right">
+                <div class="px-2.5 py-1 rounded-lg bg-deadlock-btn border border-deadlock-border font-display text-[11px] font-medium text-deadlock-muted tracking-wider flex items-center gap-1.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-deadlock-text"></span>
+                    LIVE
+                </div>
+            </div>
+        </header>
+
+        <!-- ==================== ЭКРАН 1: ГЛАВНОЕ МЕНЮ ==================== -->
+        <div id="view-home" class="flex-1 flex flex-col">
+            <div class="mt-6 mb-4 animate-fade-up delay-1">
+                <p class="text-[11px] uppercase tracking-widest text-deadlock-muted font-semibold mb-1">
+                    Навигация
+                </p>
+                <h2 class="font-display text-lg font-semibold uppercase tracking-wide text-deadlock-text">
+                    Выберите раздел
+                </h2>
+            </div>
+
+            <main class="flex flex-col gap-3 flex-1">
+                <button 
+                    type="button"
+                    onclick="navigateTo('invite')"
+                    class="menu-btn animate-fade-up delay-1 group w-full text-left p-4 rounded-2xl bg-deadlock-btn hover:bg-deadlock-btnHover border border-deadlock-border shadow-sm flex items-center justify-between">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-deadlock-bg/70 border border-deadlock-border/80 flex items-center justify-center text-deadlock-text shrink-0 group-hover:scale-105 transition-transform">
+                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="font-display text-lg font-semibold tracking-wide uppercase text-deadlock-text">
+                                Получение инвайта
+                            </h3>
+                            <p class="text-xs text-deadlock-muted mt-0.5 leading-relaxed">
+                                Живая очередь и P2P-выдача доступа
+                            </p>
+                        </div>
+                    </div>
+                    <div class="text-deadlock-muted group-hover:text-deadlock-text group-hover:translate-x-0.5 transition-all pl-2">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="9 18 15 12 9 6"></polyline>
+                        </svg>
+                    </div>
+                </button>
+
+                <button 
+                    type="button"
+                    onclick="navigateTo('builds')"
+                    class="menu-btn animate-fade-up delay-2 group w-full text-left p-4 rounded-2xl bg-deadlock-btn hover:bg-deadlock-btnHover border border-deadlock-border shadow-sm flex items-center justify-between">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-deadlock-bg/70 border border-deadlock-border/80 flex items-center justify-center text-deadlock-text shrink-0 group-hover:scale-105 transition-transform">
+                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                                <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                                <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+                                <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="font-display text-lg font-semibold tracking-wide uppercase text-deadlock-text">
+                                Билды
+                            </h3>
+                            <p class="text-xs text-deadlock-muted mt-0.5 leading-relaxed">
+                                Pro-сборки Eternus и предметы
+                            </p>
+                        </div>
+                    </div>
+                    <div class="text-deadlock-muted group-hover:text-deadlock-text group-hover:translate-x-0.5 transition-all pl-2">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="9 18 15 12 9 6"></polyline>
+                        </svg>
+                    </div>
+                </button>
+
+                <button 
+                    type="button"
+                    onclick="navigateTo('meta')"
+                    class="menu-btn animate-fade-up delay-3 group w-full text-left p-4 rounded-2xl bg-deadlock-btn hover:bg-deadlock-btnHover border border-deadlock-border shadow-sm flex items-center justify-between">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-deadlock-bg/70 border border-deadlock-border/80 flex items-center justify-center text-deadlock-text shrink-0 group-hover:scale-105 transition-transform">
+                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="font-display text-lg font-semibold tracking-wide uppercase text-deadlock-text">
+                                Метовые персонажи
+                            </h3>
+                            <p class="text-xs text-deadlock-muted mt-0.5 leading-relaxed">
+                                Актуальный тир-лист героев
+                            </p>
+                        </div>
+                    </div>
+                    <div class="text-deadlock-muted group-hover:text-deadlock-text group-hover:translate-x-0.5 transition-all pl-2">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="9 18 15 12 9 6"></polyline>
+                        </svg>
+                    </div>
+                </button>
+
+                <button 
+                    type="button"
+                    onclick="navigateTo('matchups')"
+                    class="menu-btn animate-fade-up delay-3 group w-full text-left p-4 rounded-2xl bg-deadlock-btn hover:bg-deadlock-btnHover border border-deadlock-border shadow-sm flex items-center justify-between">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-deadlock-bg/70 border border-deadlock-border/80 flex items-center justify-center text-deadlock-text shrink-0 group-hover:scale-105 transition-transform">
+                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                                <circle cx="9" cy="7" r="4"></circle>
+                                <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="font-display text-lg font-semibold tracking-wide uppercase text-deadlock-text">
+                                Связки на лайнах
+                            </h3>
+                            <p class="text-xs text-deadlock-muted mt-0.5 leading-relaxed">
+                                Сильнейшие дуо-линии и синергия
+                            </p>
+                        </div>
+                    </div>
+                    <div class="text-deadlock-muted group-hover:text-deadlock-text group-hover:translate-x-0.5 transition-all pl-2">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="9 18 15 12 9 6"></polyline>
+                        </svg>
+                    </div>
+                </button>
+
+                <button 
+                    type="button"
+                    onclick="navigateTo('support')"
+                    class="menu-btn animate-fade-up delay-3 group w-full text-left p-4 rounded-2xl bg-deadlock-btn hover:bg-deadlock-btnHover border border-deadlock-border shadow-sm flex items-center justify-between">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-deadlock-bg/70 border border-deadlock-border/80 flex items-center justify-center text-deadlock-text shrink-0 group-hover:scale-105 transition-transform">
+                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="font-display text-lg font-semibold tracking-wide uppercase text-deadlock-text">
+                                Поддержка автора
+                            </h3>
+                            <p class="text-xs text-deadlock-muted mt-0.5 leading-relaxed">
+                                Донат в Telegram Stars на развитие проекта
+                            </p>
+                        </div>
+                    </div>
+                    <div class="text-deadlock-muted group-hover:text-deadlock-text group-hover:translate-x-0.5 transition-all pl-2">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="9 18 15 12 9 6"></polyline>
+                        </svg>
+                    </div>
+                </button>
+            </main>
+        </div>
+
+        <!-- ==================== ЭКРАН 2: ПОЛУЧЕНИЕ ИНВАЙТА ==================== -->
+        <div id="view-invite" class="hidden flex-1 flex flex-col">
+            <div class="mt-5 mb-4 flex items-center justify-between animate-fade-up">
+                <button 
+                    type="button" 
+                    onclick="navigateTo('home')"
+                    class="menu-btn px-3 py-2 rounded-xl bg-deadlock-btn hover:bg-deadlock-btnHover border border-deadlock-border flex items-center gap-1.5 text-xs font-semibold text-deadlock-text">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                    Назад
+                </button>
+
+                <div class="text-right">
+                    <span class="text-[11px] uppercase tracking-wider text-deadlock-muted block">В очереди сейчас</span>
+                    <span id="queue-count-badge" class="font-display text-sm font-bold text-deadlock-text">0 игроков</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 mb-5 animate-fade-up delay-1">
+                <button 
+                    type="button"
+                    id="tab-btn-want"
+                    onclick="switchInviteTab('want')"
+                    class="menu-btn p-3.5 rounded-2xl border text-left transition-all">
+                    <div class="flex items-center justify-between mb-1">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="9" cy="7" r="4"></circle>
+                            <line x1="19" y1="8" x2="19" y2="14"></line>
+                            <line x1="22" y1="11" x2="16" y2="11"></line>
+                        </svg>
+                        <span id="dot-want" class="w-2 h-2 rounded-full"></span>
+                    </div>
+                    <div class="font-display text-sm font-bold uppercase tracking-wide">Хочу инвайт</div>
+                    <div class="text-[11px] opacity-75 mt-0.5">Встать в очередь</div>
+                </button>
+
+                <button 
+                    type="button"
+                    id="tab-btn-give"
+                    onclick="switchInviteTab('give')"
+                    class="menu-btn p-3.5 rounded-2xl border text-left transition-all">
+                    <div class="flex items-center justify-between mb-1">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 2L11 13"></path>
+                            <path d="M22 2l-7 20-4-9-9-4 20-7z"></path>
+                        </svg>
+                        <span id="dot-give" class="w-2 h-2 rounded-full"></span>
+                    </div>
+                    <div class="font-display text-sm font-bold uppercase tracking-wide">Могу пригласить</div>
+                    <div class="text-[11px] opacity-75 mt-0.5">Помочь новичкам</div>
+                </button>
+            </div>
+
+            <div id="tab-content-want" class="flex flex-col gap-4 animate-fade-up delay-2">
+                <div id="want-dynamic-area"></div>
+            </div>
+
+            <div id="tab-content-give" class="hidden flex-1 flex-col gap-3 animate-fade-up delay-2">
+                <div class="flex items-center justify-between px-0.5">
+                    <h3 class="font-display text-sm font-semibold uppercase tracking-wide text-deadlock-text">
+                        Актуальные заявки
+                    </h3>
+                    <span class="text-[11px] text-deadlock-muted">Автовозврат 24–48ч</span>
+                </div>
+                <div id="give-queue-list" class="flex flex-col gap-2.5"></div>
+            </div>
+
+            <section class="mt-6 pt-5 border-t border-deadlock-border flex flex-col gap-3 animate-fade-up delay-3">
+                <div class="p-4 rounded-2xl bg-deadlock-btn border border-deadlock-border">
+                    <div class="flex items-center justify-between mb-2">
+                        <h4 class="font-display text-xs font-bold uppercase tracking-wider text-deadlock-text flex items-center gap-1.5">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
+                                <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
+                                <path d="M4 22h16"></path>
+                                <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
+                                <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
+                                <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
+                            </svg>
+                            Помощники канала
+                        </h4>
+                        <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-deadlock-bg text-deadlock-muted border border-deadlock-border">
+                            Live
+                        </span>
+                    </div>
+                    <div id="leaderboard-list" class="flex flex-col gap-1.5"></div>
+                    <p class="text-[11px] text-deadlock-muted mt-3 pt-2.5 border-t border-deadlock-border/80 leading-relaxed">
+                        Счётчик обновляется только по подтверждённым в приложении инвайтам.
+                    </p>
+                </div>
+
+                <div class="px-3.5 py-2.5 rounded-xl bg-deadlock-surface border border-deadlock-border flex items-start gap-2.5">
+                    <svg class="w-4 h-4 text-deadlock-muted shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg>
+                    <p class="text-[11px] text-deadlock-muted leading-snug">
+                        <strong class="text-deadlock-text font-semibold">Автоочистка очереди:</strong> если взятую заявку не закрыли или новичок не подтвердил инвайт за 24–48 часов, она автоматически возвращается в общий список.
+                    </p>
+                </div>
+            </section>
+        </div>
+
+        <!-- ==================== ЭКРАН 3: БИЛДЫ (СПИСОК ГЕРОЕВ И КАРТОЧКА) ==================== -->
+        <div id="view-builds" class="hidden flex-1 flex flex-col">
+            <div id="builds-list-view" class="flex-1 flex flex-col">
+                <div class="mt-5 mb-4 flex items-center justify-between gap-2 animate-fade-up">
+                    <button 
+                        type="button" 
+                        onclick="handleBackNavigation()"
+                        class="menu-btn px-3 py-2 rounded-xl bg-deadlock-btn hover:bg-deadlock-btnHover border border-deadlock-border flex items-center gap-1.5 text-xs font-semibold text-deadlock-text shrink-0">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="15 18 9 12 15 6"></polyline>
+                        </svg>
+                        Назад
+                    </button>
+
+                    <div class="flex items-center gap-1.5">
+                        <div class="px-2.5 py-1.5 rounded-xl bg-deadlock-surface border border-deadlock-border text-right">
+                            <span id="builds-updated-badge" class="text-[11px] font-semibold text-deadlock-text block leading-none">
+                                Обновлено: Пн, 06:00 UTC
+                            </span>
+                            <span id="builds-updated-date" class="text-[10px] text-deadlock-muted block mt-0.5 leading-none">
+                                deadlocklabs.gg/builds/pro
+                            </span>
+                        </div>
+                        <button 
+                            type="button"
+                            id="sync-builds-btn"
+                            onclick="syncBuildsData(true)"
+                            title="Синхронизировать сборки"
+                            class="menu-btn w-9 h-9 rounded-xl bg-deadlock-btn hover:bg-deadlock-btnHover border border-deadlock-border flex items-center justify-center text-deadlock-text shrink-0">
+                            <svg id="sync-builds-icon" class="w-4 h-4 transition-transform duration-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                                <path d="M3 3v5h5"></path>
+                                <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+                                <path d="M16 16h5v5"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="relative mb-3.5 animate-fade-up delay-1">
+                    <svg class="w-4 h-4 text-deadlock-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input 
+                        type="text"
+                        id="hero-search-input"
+                        oninput="onHeroSearchInput(this.value)"
+                        placeholder="Поиск персонажа (44 героя)..."
+                        class="w-full pl-10 pr-9 py-2.5 rounded-xl bg-deadlock-btn border border-deadlock-border text-xs font-medium text-deadlock-text placeholder:text-deadlock-muted/70 focus:outline-none focus:border-deadlock-text/50">
+                    <button 
+                        type="button"
+                        id="hero-search-clear"
+                        onclick="clearHeroSearch()"
+                        class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-deadlock-bg text-deadlock-muted hover:text-deadlock-text flex items-center justify-center text-xs">
+                        ×
+                    </button>
+                </div>
+
+                <div id="heroes-grid" class="grid grid-cols-4 gap-2 animate-fade-up delay-2"></div>
+            </div>
+
+            <div id="builds-hero-view" class="hidden flex-1 flex flex-col">
+                <div class="mt-5 mb-4 flex items-center justify-between gap-2 animate-fade-up">
+                    <button 
+                        type="button" 
+                        onclick="handleBackNavigation()"
+                        class="menu-btn px-3 py-2 rounded-xl bg-deadlock-btn hover:bg-deadlock-btnHover border border-deadlock-border flex items-center gap-1.5 text-xs font-semibold text-deadlock-text shrink-0">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="15 18 9 12 15 6"></polyline>
+                        </svg>
+                        Все герои
+                    </button>
+
+                    <span id="hero-detail-badge" class="text-[11px] font-semibold text-deadlock-muted">
+                        Pro Build • Eternus
+                    </span>
+                </div>
+
+                <div id="hero-detail-content" class="flex flex-col gap-3.5 animate-fade-up delay-1"></div>
+            </div>
+        </div>
+
+        <!-- ==================== ЭКРАН 4: МЕТОВЫЕ ПЕРСОНАЖИ ==================== -->
+        <div id="view-meta" class="hidden flex-1 flex flex-col">
+            <div class="mt-5 mb-3 flex items-center justify-between gap-2 animate-fade-up">
+                <button 
+                    type="button" 
+                    onclick="navigateTo('home')"
+                    class="menu-btn px-3 py-2 rounded-xl bg-deadlock-btn hover:bg-deadlock-btnHover border border-deadlock-border flex items-center gap-1.5 text-xs font-semibold text-deadlock-text shrink-0">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                    Назад
+                </button>
+
+                <div class="px-2.5 py-1.5 rounded-xl bg-deadlock-surface border border-deadlock-border text-right">
+                    <span id="meta-source-badge" class="text-[11px] font-semibold text-deadlock-text block leading-none">
+                        Deadlock Labs • Eternus
+                    </span>
+                    <span class="text-[10px] text-deadlock-muted block mt-0.5 leading-none">
+                        Patch 11-30-2026 • Dec 6
+                    </span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 mb-3.5 animate-fade-up delay-1">
+                <button 
+                    type="button"
+                    id="meta-src-eternus"
+                    onclick="setMetaSource('eternus')"
+                    class="menu-btn py-2 px-3 rounded-xl border text-center transition-all">
+                    <span class="font-display text-xs font-bold uppercase tracking-wide block">Eternus</span>
+                    <span class="text-[10px] opacity-75 block">Deadlock Labs • 44 героя</span>
+                </button>
+                <button 
+                    type="button"
+                    id="meta-src-all"
+                    onclick="setMetaSource('all')"
+                    class="menu-btn py-2 px-3 rounded-xl border text-center transition-all">
+                    <span class="font-display text-xs font-bold uppercase tracking-wide block">Все ранги</span>
+                    <span class="text-[10px] opacity-75 block">Tracklock • Ranked</span>
+                </button>
+            </div>
+
+            <div id="meta-top3-card" class="mb-4 animate-fade-up delay-1"></div>
+
+            <div class="flex items-center justify-between gap-2 mb-3 animate-fade-up delay-1">
+                <div id="meta-tier-filters" class="flex items-center gap-1.5 overflow-x-auto py-0.5"></div>
+                <button 
+                    type="button"
+                    id="meta-sort-btn"
+                    onclick="toggleMetaSort()"
+                    class="menu-btn px-2.5 py-1.5 rounded-xl bg-deadlock-btn hover:bg-deadlock-btnHover border border-deadlock-border text-[11px] font-semibold text-deadlock-text shrink-0 flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 6h18"></path>
+                        <path d="M7 12h10"></path>
+                        <path d="M10 18h4"></path>
+                    </svg>
+                    <span id="meta-sort-label">По WR</span>
+                </button>
+            </div>
+
+            <div id="meta-tier-list" class="flex flex-col gap-3 animate-fade-up delay-2"></div>
+        </div>
+
+        <!-- ==================== ЭКРАН 5: СВЯЗКИ НА ЛАЙНАХ ==================== -->
+        <div id="view-matchups" class="hidden flex-1 flex flex-col">
+            <div class="mt-5 mb-4 flex items-center justify-between gap-2 animate-fade-up">
+                <button 
+                    type="button" 
+                    onclick="navigateTo('home')"
+                    class="menu-btn px-3 py-2 rounded-xl bg-deadlock-btn hover:bg-deadlock-btnHover border border-deadlock-border flex items-center gap-1.5 text-xs font-semibold text-deadlock-text shrink-0">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                    Назад
+                </button>
+
+                <div class="px-2.5 py-1.5 rounded-xl bg-deadlock-surface border border-deadlock-border text-right">
+                    <span class="text-[11px] font-semibold text-deadlock-text block leading-none">
+                        Mobalytics • Synergies
+                    </span>
+                    <span class="text-[10px] text-deadlock-muted block mt-0.5 leading-none">
+                        Top Lane Duos • 7-day cycle
+                    </span>
+                </div>
+            </div>
+
+            <div class="mb-3.5 animate-fade-up delay-1">
+                <label for="matchup-hero-select" class="text-[11px] uppercase tracking-wider text-deadlock-muted font-semibold block mb-1.5">
+                    Фильтр по герою
+                </label>
+                <select 
+                    id="matchup-hero-select"
+                    onchange="onMatchupHeroChange(this.value)"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-deadlock-btn border border-deadlock-border text-xs font-semibold text-deadlock-text focus:outline-none focus:border-deadlock-text/50">
+                </select>
+            </div>
+
+            <div id="matchup-content" class="flex flex-col gap-2.5 animate-fade-up delay-2"></div>
+        </div>
+
+        <!-- ==================== ЭКРАН 6: ПОДДЕРЖКА АВТОРА ==================== -->
+        <div id="view-support" class="hidden flex-1 flex flex-col">
+            <div class="mt-5 mb-4 flex items-center justify-between gap-2 animate-fade-up">
+                <button 
+                    type="button" 
+                    onclick="navigateTo('home')"
+                    class="menu-btn px-3 py-2 rounded-xl bg-deadlock-btn hover:bg-deadlock-btnHover border border-deadlock-border flex items-center gap-1.5 text-xs font-semibold text-deadlock-text shrink-0">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                    Назад
+                </button>
+
+                <div class="px-2.5 py-1.5 rounded-xl bg-deadlock-surface border border-deadlock-border text-right">
+                    <span class="text-[11px] font-semibold text-deadlock-text block leading-none">
+                        Telegram Stars
+                    </span>
+                    <span class="text-[10px] text-deadlock-muted block mt-0.5 leading-none">
+                        Поддержка проекта
+                    </span>
+                </div>
+            </div>
+
+            <div id="support-content" class="flex flex-col gap-3.5 animate-fade-up delay-1"></div>
+        </div>
+
+        <footer class="mt-8 pt-4 border-t border-deadlock-border text-center">
+            <p class="text-[11px] text-deadlock-muted">
+                Hanabi Deadlock • Mini App
+            </p>
+        </footer>
+    </div>
+
+    <!-- Модальное окно оплаты Telegram Stars -->
+    <div id="stars-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-[2px] p-4">
+        <div class="w-full max-w-sm rounded-3xl bg-deadlock-bg border border-deadlock-border shadow-2xl p-5 flex flex-col gap-4 animate-fade-up">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-600">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                        </svg>
+                    </div>
+                    <div>
+                        <span class="font-display text-sm font-bold uppercase tracking-wide text-deadlock-text block leading-none">
+                            Telegram Stars
+                        </span>
+                        <span class="text-[11px] text-deadlock-muted block mt-0.5">
+                            Окно оплаты Mini App
+                        </span>
+                    </div>
+                </div>
+                <button type="button" onclick="closeStarsModal()" class="w-8 h-8 rounded-full bg-deadlock-btn border border-deadlock-border flex items-center justify-center text-deadlock-muted hover:text-deadlock-text font-bold">
+                    ×
+                </button>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-deadlock-btn border border-deadlock-border flex flex-col gap-2">
+                <div class="flex items-center justify-between text-xs">
+                    <span class="text-deadlock-muted">Получатель</span>
+                    <span class="font-bold text-deadlock-text">Hanabi Deadlock</span>
+                </div>
+                <div class="flex items-center justify-between text-xs">
+                    <span class="text-deadlock-muted">Назначение</span>
+                    <span class="font-semibold text-deadlock-text">Поддержка проекта</span>
+                </div>
+                <div class="pt-2 mt-1 border-t border-deadlock-border flex items-center justify-between">
+                    <span class="text-xs font-semibold text-deadlock-muted">К списанию</span>
+                    <span id="stars-modal-amount" class="font-display text-lg font-bold text-deadlock-text flex items-center gap-1">
+                        100 Stars
+                    </span>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-2">
+                <button 
+                    type="button"
+                    onclick="confirmSimulatedStarsPayment()"
+                    class="menu-btn w-full py-3 rounded-xl bg-deadlock-text text-deadlock-bg font-display text-sm font-bold uppercase tracking-wider shadow-sm flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="currentColor">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                    </svg>
+                    <span id="stars-modal-confirm-btn">Оплатить 100 звёзд</span>
+                </button>
+                <button 
+                    type="button"
+                    onclick="closeStarsModal()"
+                    class="menu-btn w-full py-2.5 rounded-xl bg-deadlock-btn hover:bg-deadlock-btnHover border border-deadlock-border text-xs font-semibold text-deadlock-muted">
+                    Отменить
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Уведомление (Toast) -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-4 transition-all duration-300 ease-out w-[calc(100%-2.5rem)] max-w-sm">
+        <div class="bg-[#E4E2DC]/95 backdrop-blur-md border border-deadlock-border text-deadlock-text px-4 py-3 rounded-xl shadow-lg shadow-black/10 flex items-center gap-3">
+            <div class="w-2 h-2 rounded-full bg-deadlock-text shrink-0"></div>
+            <div class="text-xs leading-snug">
+                <span id="toast-title" class="font-semibold text-deadlock-text block">Уведомление</span>
+                <span id="toast-desc" class="text-deadlock-muted">Сообщение</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const tg = window.Telegram?.WebApp;
+        const STORAGE_KEY = 'hanabi_deadlock_live_state_v1';
+        const BUILDS_CACHE_KEY = 'hanabi_deadlock_builds_cache_v1';
+
+        const currentUser = (() => {
+            const user = tg?.initDataUnsafe?.user;
+            if (user?.username) return `@${user.username}`;
+            if (user?.first_name) return user.first_name;
+            return 'Игрок';
+        })();
+
+        const currentUserId = (() => {
+            const id = tg?.initDataUnsafe?.user?.id;
+            return id ? String(id) : 'tg_guest';
+        })();
+
+        const defaultState = {
+            activeTab: 'want',
+            myRequest: null,
+            queue: [],
+            helpers: []
+        };
+
+        const VERIFIED_HEROES_ROSTER = [
+            { id: 'abrams', name: 'Abrams', winrate: '52.4%', eternusPickRate: '3.8%', eternusTier: 'S', eternusMatches: 456, globalWinrate: '52.30%', pickRate: '36.43%', globalTier: 'S' },
+            { id: 'apollo', name: 'Apollo', winrate: '48.8%', eternusPickRate: '2.5%', eternusTier: 'B', eternusMatches: 295, globalWinrate: '50.41%', pickRate: '20.30%', globalTier: 'B' },
+            { id: 'baba', name: 'Baba', winrate: '46.2%', eternusPickRate: '0.8%', eternusTier: 'C', eternusMatches: 91, globalWinrate: '53.90%', pickRate: '5.33%', globalTier: 'A' },
+            { id: 'bebop', name: 'Bebop', winrate: '53.4%', eternusPickRate: '4.4%', eternusTier: 'S', eternusMatches: 524, globalWinrate: '47.18%', pickRate: '47.46%', globalTier: 'B' },
+            { id: 'billy', name: 'Billy', winrate: '46.1%', eternusPickRate: '2.1%', eternusTier: 'B', eternusMatches: 245, globalWinrate: '49.87%', pickRate: '35.02%', globalTier: 'A' },
+            { id: 'calico', name: 'Calico', winrate: '48.9%', eternusPickRate: '2.7%', eternusTier: 'A', eternusMatches: 321, globalWinrate: '50.90%', pickRate: '23.43%', globalTier: 'A' },
+            { id: 'celeste', name: 'Celeste', winrate: '51.6%', eternusPickRate: '2.1%', eternusTier: 'A', eternusMatches: 244, globalWinrate: '48.53%', pickRate: '26.08%', globalTier: 'B' },
+            { id: 'deadman-danny', name: 'Deadman Danny', winrate: '50.0%', eternusPickRate: '0.5%', eternusTier: 'B', eternusMatches: 64, globalWinrate: '50.13%', pickRate: '13.51%', globalTier: 'B' },
+            { id: 'drifter', name: 'Drifter', winrate: '53.3%', eternusPickRate: '4.1%', eternusTier: 'S', eternusMatches: 484, globalWinrate: '51.90%', pickRate: '47.93%', globalTier: 'S' },
+            { id: 'dynamo', name: 'Dynamo', winrate: '55.0%', eternusPickRate: '2.4%', eternusTier: 'S', eternusMatches: 282, globalWinrate: '52.64%', pickRate: '29.70%', globalTier: 'A' },
+            { id: 'graves', name: 'Graves', winrate: '48.6%', eternusPickRate: '1.2%', eternusTier: 'B', eternusMatches: 138, globalWinrate: '55.05%', pickRate: '38.64%', globalTier: 'S' },
+            { id: 'grey-talon', name: 'Grey Talon', winrate: '42.5%', eternusPickRate: '2.4%', eternusTier: 'C', eternusMatches: 287, globalWinrate: '46.68%', pickRate: '20.10%', globalTier: 'C' },
+            { id: 'haze', name: 'Haze', winrate: '50.7%', eternusPickRate: '4.9%', eternusTier: 'S', eternusMatches: 578, globalWinrate: '53.43%', pickRate: '54.90%', globalTier: 'S' },
+            { id: 'holliday', name: 'Holliday', winrate: '52.0%', eternusPickRate: '2.7%', eternusTier: 'A', eternusMatches: 323, globalWinrate: '47.79%', pickRate: '24.89%', globalTier: 'C' },
+            { id: 'infernus', name: 'Infernus', winrate: '48.7%', eternusPickRate: '2.3%', eternusTier: 'B', eternusMatches: 269, globalWinrate: '48.34%', pickRate: '44.69%', globalTier: 'B' },
+            { id: 'ivy', name: 'Ivy', winrate: '50.0%', eternusPickRate: '2.0%', eternusTier: 'A', eternusMatches: 234, globalWinrate: '50.42%', pickRate: '22.75%', globalTier: 'B' },
+            { id: 'kelvin', name: 'Kelvin', winrate: '45.8%', eternusPickRate: '0.7%', eternusTier: 'C', eternusMatches: 83, globalWinrate: '47.33%', pickRate: '13.35%', globalTier: 'C' },
+            { id: 'lady-geist', name: 'Lady Geist', winrate: '50.0%', eternusPickRate: '1.6%', eternusTier: 'B', eternusMatches: 188, globalWinrate: '51.36%', pickRate: '30.44%', globalTier: 'A' },
+            { id: 'lash', name: 'Lash', winrate: '53.0%', eternusPickRate: '4.3%', eternusTier: 'S', eternusMatches: 504, globalWinrate: '52.58%', pickRate: '46.19%', globalTier: 'S' },
+            { id: 'mcginnis', name: 'McGinnis', winrate: '54.7%', eternusPickRate: '1.4%', eternusTier: 'A', eternusMatches: 161, globalWinrate: '51.87%', pickRate: '16.45%', globalTier: 'A' },
+            { id: 'mina', name: 'Mina', winrate: '44.7%', eternusPickRate: '3.2%', eternusTier: 'B', eternusMatches: 374, globalWinrate: '44.14%', pickRate: '35.32%', globalTier: 'D' },
+            { id: 'mirage', name: 'Mirage', winrate: '52.2%', eternusPickRate: '1.0%', eternusTier: 'A', eternusMatches: 115, globalWinrate: '44.55%', pickRate: '10.05%', globalTier: 'D' },
+            { id: 'mo-krill', name: 'Mo & Krill', winrate: '47.9%', eternusPickRate: '1.6%', eternusTier: 'B', eternusMatches: 194, globalWinrate: '48.72%', pickRate: '17.02%', globalTier: 'B' },
+            { id: 'nurse-harrow', name: 'Nurse Harrow', winrate: '48.2%', eternusPickRate: '1.2%', eternusTier: 'B', eternusMatches: 141, globalWinrate: '50.54%', pickRate: '18.49%', globalTier: 'B' },
+            { id: 'paige', name: 'Paige', winrate: '49.3%', eternusPickRate: '2.9%', eternusTier: 'A', eternusMatches: 345, globalWinrate: '55.04%', pickRate: '41.27%', globalTier: 'S' },
+            { id: 'paradox', name: 'Paradox', winrate: '55.4%', eternusPickRate: '3.3%', eternusTier: 'S', eternusMatches: 395, globalWinrate: '46.06%', pickRate: '31.00%', globalTier: 'C' },
+            { id: 'pocket', name: 'Pocket', winrate: '49.8%', eternusPickRate: '2.1%', eternusTier: 'A', eternusMatches: 249, globalWinrate: '45.39%', pickRate: '22.40%', globalTier: 'D' },
+            { id: 'rat-king', name: 'Rat King', winrate: '44.6%', eternusPickRate: '0.7%', eternusTier: 'C', eternusMatches: 83, globalWinrate: '54.30%', pickRate: '25.06%', globalTier: 'S' },
+            { id: 'rem', name: 'Rem', winrate: '50.0%', eternusPickRate: '1.5%', eternusTier: 'B', eternusMatches: 176, globalWinrate: '46.43%', pickRate: '28.42%', globalTier: 'C' },
+            { id: 'seven', name: 'Seven', winrate: '55.2%', eternusPickRate: '2.7%', eternusTier: 'S', eternusMatches: 319, globalWinrate: '55.58%', pickRate: '42.67%', globalTier: 'S' },
+            { id: 'shiv', name: 'Shiv', winrate: '51.3%', eternusPickRate: '4.0%', eternusTier: 'S', eternusMatches: 476, globalWinrate: '47.87%', pickRate: '44.58%', globalTier: 'B' },
+            { id: 'silver', name: 'Silver', winrate: '49.0%', eternusPickRate: '2.1%', eternusTier: 'B', eternusMatches: 251, globalWinrate: '49.01%', pickRate: '24.92%', globalTier: 'B' },
+            { id: 'sinclair', name: 'Sinclair', winrate: '48.2%', eternusPickRate: '0.9%', eternusTier: 'B', eternusMatches: 112, globalWinrate: '46.76%', pickRate: '12.47%', globalTier: 'C' },
+            { id: 'solomon', name: 'Solomon', winrate: '55.4%', eternusPickRate: '1.4%', eternusTier: 'S', eternusMatches: 168, globalWinrate: '49.80%', pickRate: '9.24%', globalTier: 'B' },
+            { id: 'the-doorman', name: 'Doorman', winrate: '45.1%', eternusPickRate: '1.4%', eternusTier: 'C', eternusMatches: 162, globalWinrate: '46.34%', pickRate: '18.30%', globalTier: 'D' },
+            { id: 'venator', name: 'Venator', winrate: '44.5%', eternusPickRate: '3.3%', eternusTier: 'B', eternusMatches: 391, globalWinrate: '45.86%', pickRate: '39.05%', globalTier: 'C' },
+            { id: 'victor', name: 'Victor', winrate: '43.4%', eternusPickRate: '1.1%', eternusTier: 'C', eternusMatches: 136, globalWinrate: '52.73%', pickRate: '25.99%', globalTier: 'A' },
+            { id: 'vindicta', name: 'Vindicta', winrate: '46.3%', eternusPickRate: '3.3%', eternusTier: 'B', eternusMatches: 397, globalWinrate: '50.34%', pickRate: '32.77%', globalTier: 'A' },
+            { id: 'violet', name: 'Violet', winrate: '50.5%', eternusPickRate: '2.3%', eternusTier: 'A', eternusMatches: 273, globalWinrate: '49.14%', pickRate: '15.31%', globalTier: 'B' },
+            { id: 'viscous', name: 'Viscous', winrate: '38.8%', eternusPickRate: '1.3%', eternusTier: 'D', eternusMatches: 160, globalWinrate: '47.50%', pickRate: '14.23%', globalTier: 'C' },
+            { id: 'vyper', name: 'Vyper', winrate: '55.9%', eternusPickRate: '2.1%', eternusTier: 'S', eternusMatches: 254, globalWinrate: '51.02%', pickRate: '14.61%', globalTier: 'B' },
+            { id: 'warden', name: 'Warden', winrate: '51.4%', eternusPickRate: '3.4%', eternusTier: 'A', eternusMatches: 407, globalWinrate: '51.66%', pickRate: '26.70%', globalTier: 'A' },
+            { id: 'wraith', name: 'Wraith', winrate: '42.0%', eternusPickRate: '1.6%', eternusTier: 'C', eternusMatches: 193, globalWinrate: '46.47%', pickRate: '27.29%', globalTier: 'C' },
+            { id: 'yamato', name: 'Yamato', winrate: '50.6%', eternusPickRate: '2.6%', eternusTier: 'A', eternusMatches: 314, globalWinrate: '48.40%', pickRate: '25.27%', globalTier: 'B' }
+        ];
+
+        const MOBALYTICS_SYNERGIES = [
+            { rank: 1, heroA: 'rat-king', heroB: 'lady-geist', tier: 'S', winrate: '63.8%', wrf: '12.0%', kda: '2.7', csm: '11.1', nwm: '2,381.5' },
+            { rank: 2, heroA: 'rat-king', heroB: 'dynamo', tier: 'S', winrate: '63.6%', wrf: '10.1%', kda: '3.5', csm: '9.7', nwm: '2,339.4' },
+            { rank: 3, heroA: 'graves', heroB: 'dynamo', tier: 'S', winrate: '62.8%', wrf: '7.8%', kda: '3.3', csm: '9.7', nwm: '2,368.7' },
+            { rank: 4, heroA: 'graves', heroB: 'seven', tier: 'S', winrate: '62.1%', wrf: '6.4%', kda: '2.9', csm: '12.3', nwm: '2,511.7' },
+            { rank: 5, heroA: 'vyper', heroB: 'baba', tier: 'S', winrate: '61.6%', wrf: '7.9%', kda: '3.2', csm: '9.8', nwm: '2,363.1' },
+            { rank: 6, heroA: 'graves', heroB: 'paige', tier: 'S', winrate: '61.5%', wrf: '6.6%', kda: '3.2', csm: '10.1', nwm: '2,356.9' },
+            { rank: 7, heroA: 'graves', heroB: 'haze', tier: 'S', winrate: '60.8%', wrf: '6.0%', kda: '2.9', csm: '11.3', nwm: '2,482.7' },
+            { rank: 8, heroA: 'graves', heroB: 'lady-geist', tier: 'S', winrate: '60.4%', wrf: '7.0%', kda: '2.6', csm: '11.3', nwm: '2,429.6' },
+            { rank: 9, heroA: 'dynamo', heroB: 'warden', tier: 'S', winrate: '60.3%', wrf: '6.7%', kda: '3.5', csm: '9.6', nwm: '2,363.2' },
+            { rank: 10, heroA: 'vyper', heroB: 'seven', tier: 'S', winrate: '60.3%', wrf: '5.4%', kda: '3.0', csm: '12.5', nwm: '2,557.5' },
+            { rank: 11, heroA: 'nurse-harrow', heroB: 'baba', tier: 'S', winrate: '60.2%', wrf: '7.3%', kda: '3.8', csm: '7.6', nwm: '2,194.2' },
+            { rank: 12, heroA: 'graves', heroB: 'lash', tier: 'S', winrate: '60.0%', wrf: '5.2%', kda: '3.2', csm: '9.7', nwm: '2,363.4' },
+            { rank: 13, heroA: 'dynamo', heroB: 'mcginnis', tier: 'S', winrate: '59.7%', wrf: '6.2%', kda: '3.3', csm: '9.3', nwm: '2,292.6' },
+            { rank: 14, heroA: 'dynamo', heroB: 'seven', tier: 'S', winrate: '59.6%', wrf: '4.4%', kda: '3.4', csm: '10.9', nwm: '2,451.9' },
+            { rank: 15, heroA: 'lash', heroB: 'seven', tier: 'S', winrate: '59.6%', wrf: '4.6%', kda: '3.3', csm: '11.0', nwm: '2,453.3' },
+            { rank: 16, heroA: 'haze', heroB: 'dynamo', tier: 'S', winrate: '59.5%', wrf: '5.2%', kda: '3.5', csm: '9.9', nwm: '2,439.7' },
+            { rank: 17, heroA: 'haze', heroB: 'seven', tier: 'S', winrate: '59.5%', wrf: '4.5%', kda: '3.0', csm: '12.6', nwm: '2,564.9' }
+        ];
+
+        const VERIFIED_BUILDS_BY_HERO = {
+            vyper: {
+                buildId: 'PRO-ETERNUS',
+                title: 'Vyper Pro Build (Eternus Average)',
+                author: 'Deadlock Labs • 594 matches',
+                updatedLabel: 'Nov 30, 2026',
+                url: 'https://deadlocklabs.gg/builds/pro/vyper/',
+                stages: [
+                    {
+                        title: 'Early Game (0:00 – 10:00)',
+                        items: [
+                            { name: 'Close Quarters', cat: 'weapon', active: false },
+                            { name: 'Extra Spirit', cat: 'spirit', active: false },
+                            { name: 'Battle Vest', cat: 'vitality', active: false },
+                            { name: 'Improved Spirit', cat: 'spirit', active: false },
+                            { name: 'Quicksilver Reload', cat: 'spirit', active: false }
+                        ]
+                    },
+                    {
+                        title: 'Mid Game (10:00 – 22:00)',
+                        items: [
+                            { name: 'Rapid Rounds', cat: 'weapon', active: false },
+                            { name: 'Tesla Bullets', cat: 'weapon', active: false },
+                            { name: 'Bullet Resist Shredder', cat: 'spirit', active: false },
+                            { name: 'Split Shot', cat: 'weapon', active: true },
+                            { name: 'Burst Fire', cat: 'weapon', active: false },
+                            { name: 'Stamina Mastery', cat: 'vitality', active: false },
+                            { name: 'Mercurial Magnum', cat: 'spirit', active: false }
+                        ]
+                    },
+                    {
+                        title: 'Late Game (22:00+)',
+                        items: [
+                            { name: 'Debuff Reducer', cat: 'vitality', active: false },
+                            { name: 'Vampiric Burst', cat: 'weapon', active: true },
+                            { name: 'Spirit Resilience', cat: 'vitality', active: false },
+                            { name: 'Unstoppable', cat: 'vitality', active: true }
+                        ]
+                    }
+                ]
+            },
+            abrams: {
+                buildId: 'PRO-ETERNUS',
+                title: 'Abrams Pro Build (Eternus Average)',
+                author: 'Deadlock Labs • 975 matches',
+                updatedLabel: 'Nov 30, 2026',
+                url: 'https://deadlocklabs.gg/builds/pro/abrams/',
+                stages: [
+                    {
+                        title: 'Early Game (0:00 – 10:00)',
+                        items: [
+                            { name: 'Restorative Shot', cat: 'weapon', active: false },
+                            { name: 'Close Quarters', cat: 'weapon', active: false },
+                            { name: 'Melee Lifesteal', cat: 'vitality', active: false },
+                            { name: 'Battle Vest', cat: 'vitality', active: false },
+                            { name: 'Melee Charge', cat: 'weapon', active: false },
+                            { name: 'Stalker', cat: 'weapon', active: false }
+                        ]
+                    },
+                    {
+                        title: 'Mid Game (10:00 – 22:00)',
+                        items: [
+                            { name: 'Bullet Resist Shredder', cat: 'spirit', active: false },
+                            { name: "Hunter's Aura", cat: 'weapon', active: false },
+                            { name: 'Warp Stone', cat: 'vitality', active: true },
+                            { name: 'Spirit Snatch', cat: 'spirit', active: false }
+                        ]
+                    },
+                    {
+                        title: 'Late Game (22:00+)',
+                        items: [
+                            { name: 'Spirit Resilience', cat: 'vitality', active: false },
+                            { name: 'Superior Duration', cat: 'spirit', active: false },
+                            { name: 'Phantom Strike', cat: 'vitality', active: true },
+                            { name: 'Berserker', cat: 'weapon', active: false }
+                        ]
+                    }
+                ]
+            },
+            dynamo: {
+                buildId: 'PRO-ETERNUS',
+                title: 'Dynamo Pro Build (Eternus Average)',
+                author: 'Deadlock Labs • 505 matches',
+                updatedLabel: 'Nov 30, 2026',
+                url: 'https://deadlocklabs.gg/builds/pro/dynamo/',
+                stages: [
+                    {
+                        title: 'Early Game (0:00 – 10:00)',
+                        items: [
+                            { name: 'Headshot Booster', cat: 'weapon', active: false },
+                            { name: 'Extra Charge', cat: 'spirit', active: false },
+                            { name: 'Sprint Boots', cat: 'vitality', active: false },
+                            { name: 'Extra Stamina', cat: 'vitality', active: false },
+                            { name: 'Arcane Surge', cat: 'spirit', active: false }
+                        ]
+                    },
+                    {
+                        title: 'Mid Game (10:00 – 22:00)',
+                        items: [
+                            { name: 'Mystic Expansion', cat: 'spirit', active: false },
+                            { name: 'Compress Cooldown', cat: 'spirit', active: false },
+                            { name: 'Rapid Recharge', cat: 'spirit', active: false },
+                            { name: 'Warp Stone', cat: 'vitality', active: true },
+                            { name: 'Duration Extender', cat: 'spirit', active: false }
+                        ]
+                    },
+                    {
+                        title: 'Late Game (22:00+)',
+                        items: [
+                            { name: 'Debuff Reducer', cat: 'vitality', active: false },
+                            { name: 'Superior Cooldown', cat: 'spirit', active: false },
+                            { name: 'Refresher', cat: 'spirit', active: true },
+                            { name: 'Unstoppable', cat: 'vitality', active: true }
+                        ]
+                    }
+                ]
+            },
+            haze: {
+                buildId: 'PRO-ETERNUS',
+                title: 'Haze Pro Build (Eternus Average)',
+                author: 'Deadlock Labs • 1,219 matches',
+                updatedLabel: 'Nov 30, 2026',
+                url: 'https://deadlocklabs.gg/builds/pro/haze/',
+                stages: [
+                    {
+                        title: 'Early Game (0:00 – 10:00)',
+                        items: [
+                            { name: 'Extra Spirit', cat: 'spirit', active: false },
+                            { name: 'Rapid Rounds', cat: 'weapon', active: false },
+                            { name: 'Active Reload', cat: 'weapon', active: false },
+                            { name: 'Extra Health', cat: 'vitality', active: false },
+                            { name: 'Swift Striker', cat: 'weapon', active: false },
+                            { name: 'Battle Vest', cat: 'vitality', active: false }
+                        ]
+                    },
+                    {
+                        title: 'Mid Game (10:00 – 22:00)',
+                        items: [
+                            { name: 'Bullet Lifesteal', cat: 'vitality', active: false },
+                            { name: 'Fortitude', cat: 'vitality', active: false },
+                            { name: 'Enduring Speed', cat: 'vitality', active: false },
+                            { name: 'Tesla Bullets', cat: 'weapon', active: false },
+                            { name: 'Surge of Power', cat: 'spirit', active: false },
+                            { name: 'Bullet Resist Shredder', cat: 'spirit', active: false },
+                            { name: 'Burst Fire', cat: 'weapon', active: false }
+                        ]
+                    },
+                    {
+                        title: 'Late Game (22:00+)',
+                        items: [
+                            { name: 'Extra Charge', cat: 'spirit', active: false },
+                            { name: 'Lucky Shot', cat: 'weapon', active: false },
+                            { name: 'Rapid Recharge', cat: 'spirit', active: false },
+                            { name: 'Silencer', cat: 'weapon', active: false }
+                        ]
+                    }
+                ]
+            },
+            lash: {
+                buildId: 'PRO-ETERNUS',
+                title: 'Lash Pro Build (Eternus Average)',
+                author: 'Deadlock Labs • 1,002 matches',
+                updatedLabel: 'Nov 30, 2026',
+                url: 'https://deadlocklabs.gg/builds/pro/lash/',
+                stages: [
+                    {
+                        title: 'Early Game (0:00 – 10:00)',
+                        items: [
+                            { name: 'Headshot Booster', cat: 'weapon', active: false },
+                            { name: 'Mystic Burst', cat: 'spirit', active: false },
+                            { name: 'Extra Spirit', cat: 'spirit', active: false },
+                            { name: 'Quicksilver Reload', cat: 'spirit', active: false },
+                            { name: 'Extra Charge', cat: 'spirit', active: false },
+                            { name: 'Improved Spirit', cat: 'spirit', active: false }
+                        ]
+                    },
+                    {
+                        title: 'Mid Game (10:00 – 22:00)',
+                        items: [
+                            { name: 'Headhunter', cat: 'weapon', active: false },
+                            { name: 'Recharging Rush', cat: 'weapon', active: false },
+                            { name: 'Extra Stamina', cat: 'vitality', active: false },
+                            { name: 'Healbane', cat: 'vitality', active: false },
+                            { name: 'Mystic Expansion', cat: 'spirit', active: false },
+                            { name: 'Stamina Mastery', cat: 'vitality', active: false },
+                            { name: 'Tankbuster', cat: 'spirit', active: false }
+                        ]
+                    },
+                    {
+                        title: 'Late Game (22:00+)',
+                        items: [
+                            { name: 'Siphon Bullets', cat: 'weapon', active: false },
+                            { name: 'Boundless Spirit', cat: 'spirit', active: false },
+                            { name: 'Greater Expansion', cat: 'spirit', active: false },
+                            { name: 'Debuff Reducer', cat: 'vitality', active: false }
+                        ]
+                    }
+                ]
+            },
+            seven: {
+                buildId: 'PRO-ETERNUS',
+                title: 'Seven Pro Build (Eternus Average)',
+                author: 'Deadlock Labs • 319 matches',
+                updatedLabel: 'Nov 30, 2026',
+                url: 'https://deadlocklabs.gg/builds/pro/seven/',
+                stages: [
+                    {
+                        title: 'Early Game (0:00 – 10:00)',
+                        items: [
+                            { name: 'Extra Spirit', cat: 'spirit', active: false },
+                            { name: 'Mystic Burst', cat: 'spirit', active: false },
+                            { name: 'Sprint Boots', cat: 'vitality', active: false },
+                            { name: 'Infuser', cat: 'spirit', active: true }
+                        ]
+                    },
+                    {
+                        title: 'Mid Game (10:00 – 22:00)',
+                        items: [
+                            { name: 'Enduring Speed', cat: 'vitality', active: false },
+                            { name: 'Surge of Power', cat: 'spirit', active: false },
+                            { name: 'Spirit Lifesteal', cat: 'vitality', active: false },
+                            { name: 'Greater Expansion', cat: 'spirit', active: false }
+                        ]
+                    },
+                    {
+                        title: 'Late Game (22:00+)',
+                        items: [
+                            { name: 'Boundless Spirit', cat: 'spirit', active: false },
+                            { name: 'Unstoppable', cat: 'vitality', active: true },
+                            { name: 'Escalating Exposure', cat: 'spirit', active: false }
+                        ]
+                    }
+                ]
+            }
+        };
+
+        function getDefaultHeroBuild(h) {
+            if (VERIFIED_BUILDS_BY_HERO[h.id]) {
+                return JSON.parse(JSON.stringify(VERIFIED_BUILDS_BY_HERO[h.id]));
+            }
+            return {
+                buildId: 'PRO-ETERNUS',
+                title: `${h.name} Pro Build (Eternus Average)`,
+                author: `Deadlock Labs • ${h.eternusMatches || 'Eternus'} matches`,
+                updatedLabel: 'Nov 30, 2026',
+                url: `https://deadlocklabs.gg/builds/pro/${h.id}/`,
+                stages: []
+            };
+        }
+
+        const DEFAULT_BUILDS_DATA = {
+            lastUpdated: '2026-12-07T06:00:00.000Z',
+            scheduleLabel: 'Пн, 06:00 UTC',
+            catalogUrl: 'https://deadlocklabs.gg/builds/pro/',
+            heroes: VERIFIED_HEROES_ROSTER.map(h => ({
+                ...h,
+                build: getDefaultHeroBuild(h)
+            }))
+        };
+
+        let state = loadState();
+        let buildsData = loadBuildsCache();
+        let buildsUI = {
+            searchQuery: '',
+            selectedHeroId: null,
+            isEditingLink: false
+        };
+        let metaUI = {
+            source: 'eternus',
+            tierFilter: 'ALL',
+            sortBy: 'winrate'
+        };
+        let matchupsUI = {
+            heroId: 'ALL'
+        };
+        let supportUI = {
+            selectedOption: '100',
+            customStars: '50'
+        };
+        let currentRoute = 'home';
+        let toastTimeout = null;
+
+        if (tg) {
+            try {
+                tg.ready();
+                tg.expand();
+                tg.setHeaderColor('#F6F4EE');
+                tg.setBackgroundColor('#F6F4EE');
+            } catch (e) {}
+
+            if (tg.BackButton) {
+                tg.BackButton.onClick(() => {
+                    handleBackNavigation();
+                });
+            }
+        }
+
+        function handleBackNavigation() {
+            if (currentRoute === 'builds' && buildsUI.selectedHeroId) {
+                triggerHaptic('light');
+                buildsUI.selectedHeroId = null;
+                buildsUI.isEditingLink = false;
+                renderBuildsSection();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else {
+                navigateTo('home');
+            }
+        }
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return JSON.parse(JSON.stringify(defaultState));
+                const parsed = JSON.parse(raw);
+                return {
+                    activeTab: parsed.activeTab === 'give' ? 'give' : 'want',
+                    myRequest: parsed.myRequest || null,
+                    queue: Array.isArray(parsed.queue) ? parsed.queue : [],
+                    helpers: Array.isArray(parsed.helpers) ? parsed.helpers : []
+                };
+            } catch (e) {
+                return JSON.parse(JSON.stringify(defaultState));
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {}
+        }
+
+        function loadBuildsCache() {
+            try {
+                const raw = localStorage.getItem(BUILDS_CACHE_KEY);
+                if (!raw) return JSON.parse(JSON.stringify(DEFAULT_BUILDS_DATA));
+                const parsed = JSON.parse(raw);
+                if (parsed && Array.isArray(parsed.heroes) && parsed.heroes.length === VERIFIED_HEROES_ROSTER.length) {
+                    return parsed;
+                }
+                return JSON.parse(JSON.stringify(DEFAULT_BUILDS_DATA));
+            } catch (e) {
+                return JSON.parse(JSON.stringify(DEFAULT_BUILDS_DATA));
+            }
+        }
+
+        function saveBuildsCache(data) {
+            try {
+                localStorage.setItem(BUILDS_CACHE_KEY, JSON.stringify(data));
+            } catch (e) {}
+        }
+
+        function triggerHaptic(type = 'light') {
+            if (tg?.HapticFeedback) {
+                if (type === 'success' || type === 'warning' || type === 'error') {
+                    tg.HapticFeedback.notificationOccurred(type);
+                } else {
+                    tg.HapticFeedback.impactOccurred(type);
+                }
+            }
+        }
+
+        function navigateTo(view) {
+            try {
+                triggerHaptic('light');
+                currentRoute = view;
+
+                const views = ['home', 'invite', 'builds', 'meta', 'matchups', 'support'];
+                views.forEach(v => document.getElementById(`view-${v}`)?.classList.add('hidden'));
+                const subtitle = document.getElementById('header-subtitle');
+
+                if (view === 'invite') {
+                    document.getElementById('view-invite')?.classList.remove('hidden');
+                    if (subtitle) subtitle.textContent = 'Раздел • Получение инвайта';
+                    if (tg?.BackButton) try { tg.BackButton.show(); } catch (e) {}
+                    renderInviteViewDom();
+                } else if (view === 'builds') {
+                    document.getElementById('view-builds')?.classList.remove('hidden');
+                    buildsUI.selectedHeroId = null;
+                    buildsUI.isEditingLink = false;
+                    if (subtitle) subtitle.textContent = 'Раздел • Pro-билды героев';
+                    if (tg?.BackButton) try { tg.BackButton.show(); } catch (e) {}
+                    renderBuildsSection();
+                } else if (view === 'meta') {
+                    document.getElementById('view-meta')?.classList.remove('hidden');
+                    if (subtitle) subtitle.textContent = 'Раздел • Метовые персонажи';
+                    if (tg?.BackButton) try { tg.BackButton.show(); } catch (e) {}
+                    renderMetaSection();
+                } else if (view === 'matchups') {
+                    document.getElementById('view-matchups')?.classList.remove('hidden');
+                    if (subtitle) subtitle.textContent = 'Раздел • Связки на лайнах';
+                    if (tg?.BackButton) try { tg.BackButton.show(); } catch (e) {}
+                    renderMatchupsSection();
+                } else if (view === 'support') {
+                    document.getElementById('view-support')?.classList.remove('hidden');
+                    if (subtitle) subtitle.textContent = 'Раздел • Поддержка автора';
+                    if (tg?.BackButton) try { tg.BackButton.show(); } catch (e) {}
+                    renderSupportSection();
+                } else {
+                    document.getElementById('view-home')?.classList.remove('hidden');
+                    if (subtitle) subtitle.textContent = 'Проводник по игре';
+                    if (tg?.BackButton) try { tg.BackButton.hide(); } catch (e) {}
+                }
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            } catch (err) {
+                showToast('Ошибка навигации', err.message || 'Не удалось открыть раздел.');
+            }
+        }
+
+        // ==================== ПОДДЕРЖКА АВТОРА (TELEGRAM STARS) ====================
+        function selectSupportOption(opt) {
+            triggerHaptic('light');
+            supportUI.selectedOption = opt;
+            renderSupportSection();
+        }
+
+        function onCustomStarsInput(val) {
+            const digits = String(val || '').replace(/\D/g, '').slice(0, 5);
+            supportUI.customStars = digits;
+            const amount = getSelectedStarsAmount();
+            const submitLabel = document.getElementById('support-submit-label');
+            if (submitLabel) {
+                submitLabel.textContent = amount > 0
+                    ? `Поддержать • ${amount} ${pluralizeStars(amount)}`
+                    : 'Укажите количество звёзд';
+            }
+        }
+
+        function getSelectedStarsAmount() {
+            if (supportUI.selectedOption === 'custom') {
+                const parsed = parseInt(supportUI.customStars, 10);
+                return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+            }
+            return parseInt(supportUI.selectedOption, 10) || 100;
+        }
+
+        function pluralizeStars(n) {
+            const mod10 = n % 10;
+            const mod100 = n % 100;
+            if (mod10 === 1 && mod100 !== 11) return 'звезда';
+            if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return 'звезды';
+            return 'звёзд';
+        }
+
+        function startStarsDonation() {
+            const amount = getSelectedStarsAmount();
+            if (amount < 1 || amount > 10000) {
+                triggerHaptic('warning');
+                showToast('Некорректная сумма', 'Укажите количество от 1 до 10 000 звёзд.');
+                return;
+            }
+
+            triggerHaptic('medium');
+
+            const presetInvoices = window.STARS_INVOICE_LINKS || {};
+            const invoiceUrl = presetInvoices[String(amount)];
+
+            if (invoiceUrl && tg?.openInvoice) {
+                tg.openInvoice(invoiceUrl, (status) => {
+                    if (status === 'paid') {
+                        triggerHaptic('success');
+                        showToast('Спасибо за поддержку!', `Получено ${amount} ${pluralizeStars(amount)} на развитие Hanabi Deadlock.`);
+                    } else if (status === 'cancelled') {
+                        showToast('Оплата отменена', 'Вы всегда можете вернуться к поддержке позже.');
+                    } else if (status === 'failed') {
+                        triggerHaptic('error');
+                        showToast('Ошибка оплаты', 'Не удалось провести платёж Telegram Stars.');
+                    }
+                });
+                return;
+            }
+
+            const modal = document.getElementById('stars-modal');
+            const amountEl = document.getElementById('stars-modal-amount');
+            const btnEl = document.getElementById('stars-modal-confirm-btn');
+            if (amountEl) amountEl.textContent = `${amount} Stars`;
+            if (btnEl) btnEl.textContent = `Оплатить ${amount} ${pluralizeStars(amount)}`;
+            modal?.classList.remove('hidden');
+        }
+
+        function closeStarsModal() {
+            triggerHaptic('light');
+            document.getElementById('stars-modal')?.classList.add('hidden');
+        }
+
+        function confirmSimulatedStarsPayment() {
+            const amount = getSelectedStarsAmount();
+            closeStarsModal();
+            triggerHaptic('success');
+            showToast(
+                `Спасибо! +${amount} ${pluralizeStars(amount)}`,
+                'Оплата Telegram Stars успешно подтверждена.'
+            );
+        }
+
+        function renderSupportSection() {
+            const container = document.getElementById('support-content');
+            if (!container) return;
+
+            const options = [
+                { key: '25', stars: 25, title: '25 звёзд', desc: 'Небольшой буст на кофе' },
+                { key: '100', stars: 100, title: '100 звёзд', desc: 'Поддержка обновлений' },
+                { key: '300', stars: 300, title: '300 звёзд', desc: 'Максимальный вклад' },
+                { key: 'custom', stars: null, title: 'Свое количество', desc: 'От 1 до 10 000 звёзд' }
+            ];
+
+            const isCustom = supportUI.selectedOption === 'custom';
+            const activeAmount = getSelectedStarsAmount();
+
+            container.innerHTML = `
+                <div class="p-4 rounded-2xl bg-deadlock-btn border border-deadlock-border flex flex-col gap-3">
+                    <div>
+                        <span class="text-[10px] uppercase tracking-widest text-deadlock-muted font-semibold block mb-1">
+                            Развитие проекта
+                        </span>
+                        <h2 class="font-display text-lg font-bold uppercase tracking-wide text-deadlock-text leading-tight">
+                            Поддержать автора
+                        </h2>
+                        <p class="text-xs text-deadlock-muted mt-1 leading-relaxed">
+                            Все средства идут на поддержание базы билдов, обновление тир-листов и развитие Mini App и канала по Deadlock.
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5 pt-1">
+                        ${options.map(opt => {
+                            const isSelected = supportUI.selectedOption === opt.key;
+                            return `
+                                <button
+                                    type="button"
+                                    onclick="selectSupportOption('${opt.key}')"
+                                    class="menu-btn p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between ${
+                                        isSelected
+                                            ? 'bg-deadlock-text text-deadlock-bg border-deadlock-text shadow-sm'
+                                            : 'bg-deadlock-bg/70 hover:bg-deadlock-surface text-deadlock-text border-deadlock-border'
+                                    }">
+                                    <div class="flex items-center justify-between mb-1.5">
+                                        <svg class="w-4 h-4 ${isSelected ? 'text-amber-300' : 'text-deadlock-text'}" viewBox="0 0 24 24" fill="${isSelected ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                                        </svg>
+                                        <span class="w-2 h-2 rounded-full ${isSelected ? 'bg-deadlock-bg' : 'bg-deadlock-muted/35'}"></span>
+                                    </div>
+                                    <div>
+                                        <div class="font-display text-sm font-bold uppercase tracking-wide leading-tight">
+                                            ${opt.title}
+                                        </div>
+                                        <div class="text-[11px] opacity-75 mt-0.5 leading-snug">
+                                            ${opt.desc}
+                                        </div>
+                                    </div>
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    ${isCustom ? `
+                        <div class="pt-1 flex flex-col gap-1.5">
+                            <label for="custom-stars-input" class="text-[11px] uppercase tracking-wider text-deadlock-muted font-semibold">
+                                Введите количество звёзд
+                            </label>
+                            <div class="relative">
+                                <input
+                                    type="text"
+                                    inputmode="numeric"
+                                    id="custom-stars-input"
+                                    value="${supportUI.customStars}"
+                                    oninput="onCustomStarsInput(this.value)"
+                                    placeholder="Например: 50"
+                                    class="w-full px-3.5 py-2.5 pr-16 rounded-xl bg-deadlock-bg border border-deadlock-border text-sm font-bold text-deadlock-text placeholder:text-deadlock-muted/60 focus:outline-none focus:border-deadlock-text">
+                                <span class="absolute right-3.5 top-1/2 -translate-y-1/2 font-display text-[11px] font-bold uppercase tracking-wider text-deadlock-muted pointer-events-none">
+                                    STARS
+                                </span>
+                            </div>
+                        </div>
+                    ` : ''}
+
+                    <button
+                        type="button"
+                        onclick="startStarsDonation()"
+                        class="menu-btn w-full mt-1 py-3 rounded-xl bg-deadlock-text text-deadlock-bg font-display text-sm font-bold uppercase tracking-wider shadow-sm flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4 text-amber-300" viewBox="0 0 24 24" fill="currentColor">
+                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                        </svg>
+                        <span id="support-submit-label">
+                            ${activeAmount > 0 ? `Поддержать • ${activeAmount} ${pluralizeStars(activeAmount)}` : 'Укажите количество звёзд'}
+                        </span>
+                    </button>
+                </div>
+
+                <div class="px-3.5 py-2.5 rounded-xl bg-deadlock-surface border border-deadlock-border flex items-start gap-2.5">
+                    <svg class="w-4 h-4 text-deadlock-muted shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="16" x2="12" y2="12"></line>
+                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                    </svg>
+                    <p class="text-[11px] text-deadlock-muted leading-snug">
+                        <strong class="text-deadlock-text font-semibold">Добровольная поддержка:</strong> перевод осуществляется через встроенную систему Telegram Stars. Весь функционал проводника остаётся бесплатным для всех игроков.
+                    </p>
+                </div>
+            `;
+        }
+
+        // ==================== СВЯЗКИ НА ЛАЙНАХ ====================
+        function onMatchupHeroChange(heroId) {
+            triggerHaptic('light');
+            matchupsUI.heroId = heroId;
+            renderMatchupsSection();
+        }
+
+        function renderMatchupsSection() {
+            const selectEl = document.getElementById('matchup-hero-select');
+            const contentEl = document.getElementById('matchup-content');
+            if (!selectEl || !contentEl) return;
+
+            const sortedHeroes = [...buildsData.heroes].sort((a, b) => a.name.localeCompare(b.name));
+            selectEl.innerHTML = `
+                <option value="ALL" ${matchupsUI.heroId === 'ALL' ? 'selected' : ''}>Все герои (Топ связок Mobalytics)</option>
+                ${sortedHeroes.map(h => `
+                    <option value="${h.id}" ${h.id === matchupsUI.heroId ? 'selected' : ''}>${h.name}</option>
+                `).join('')}
+            `;
+
+            const list = matchupsUI.heroId === 'ALL'
+                ? MOBALYTICS_SYNERGIES
+                : MOBALYTICS_SYNERGIES.filter(s => s.heroA === matchupsUI.heroId || s.heroB === matchupsUI.heroId);
+
+            if (list.length === 0) {
+                contentEl.innerHTML = `
+                    <div class="p-5 rounded-2xl bg-deadlock-btn border border-deadlock-border text-center">
+                        <p class="text-xs font-semibold text-deadlock-text">Связок в топе пока нет</p>
+                        <p class="text-[11px] text-deadlock-muted mt-1">Выберите другого героя или посмотрите общий топ S-тира.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            contentEl.innerHTML = list.map(pair => {
+                const heroA = buildsData.heroes.find(h => h.id === pair.heroA) || { id: pair.heroA, name: pair.heroA };
+                const heroB = buildsData.heroes.find(h => h.id === pair.heroB) || { id: pair.heroB, name: pair.heroB };
+                return `
+                    <div class="p-3.5 rounded-2xl bg-deadlock-btn border border-deadlock-border flex flex-col gap-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="px-2 py-0.5 rounded-md font-display text-xs font-bold bg-[#1C1C1B] text-[#F6F4EE] shrink-0">
+                                    #${pair.rank} • ${pair.tier}
+                                </span>
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    <button type="button" onclick="openHeroBuilds('${heroA.id}')" class="flex items-center gap-1.5 min-w-0 hover:opacity-80">
+                                        ${renderHeroEmblem(heroA, 'w-8 h-8')}
+                                        <span class="font-semibold text-xs text-deadlock-text truncate">${heroA.name}</span>
+                                    </button>
+                                    <span class="font-display text-xs font-bold text-deadlock-muted">+</span>
+                                    <button type="button" onclick="openHeroBuilds('${heroB.id}')" class="flex items-center gap-1.5 min-w-0 hover:opacity-80">
+                                        ${renderHeroEmblem(heroB, 'w-8 h-8')}
+                                        <span class="font-semibold text-xs text-deadlock-text truncate">${heroB.name}</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <span class="font-display text-sm font-bold text-[#2E8540] block leading-none">${pair.winrate}</span>
+                                <span class="text-[10px] text-deadlock-muted block mt-0.5">WR</span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-1.5 pt-2 border-t border-deadlock-border/70 text-[10px]">
+                            <div class="px-2 py-1 rounded-lg bg-deadlock-bg/80 border border-deadlock-border/60 flex items-center justify-between">
+                                <span class="text-deadlock-muted">KDA</span>
+                                <span class="font-bold text-deadlock-text">${pair.kda}</span>
+                            </div>
+                            <div class="px-2 py-1 rounded-lg bg-deadlock-bg/80 border border-deadlock-border/60 flex items-center justify-between">
+                                <span class="text-deadlock-muted">CS/M</span>
+                                <span class="font-bold text-deadlock-text">${pair.csm}</span>
+                            </div>
+                            <div class="px-2 py-1 rounded-lg bg-deadlock-bg/80 border border-deadlock-border/60 flex items-center justify-between">
+                                <span class="text-deadlock-muted">NW/M</span>
+                                <span class="font-bold text-deadlock-text">${pair.nwm}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==================== БИЛДЫ ====================
+        function syncBuildsData(isManual = false) {
+            const icon = document.getElementById('sync-builds-icon');
+            if (icon) icon.classList.add('animate-spin');
+            setTimeout(() => {
+                if (icon) icon.classList.remove('animate-spin');
+                if (isManual) {
+                    showToast('Сборки актуальны', 'Загружены проверенные Pro-билды Eternus с deadlocklabs.gg.');
+                }
+            }, 450);
+        }
+
+        function renderBuildsSection() {
+            const listView = document.getElementById('builds-list-view');
+            const heroView = document.getElementById('builds-hero-view');
+
+            if (buildsUI.selectedHeroId) {
+                listView?.classList.add('hidden');
+                heroView?.classList.remove('hidden');
+                renderHeroDetail();
+            } else {
+                heroView?.classList.add('hidden');
+                listView?.classList.remove('hidden');
+                renderHeroesGrid();
+            }
+        }
+
+        function onHeroSearchInput(value) {
+            buildsUI.searchQuery = value.trim().toLowerCase();
+            const clearBtn = document.getElementById('hero-search-clear');
+            if (clearBtn) {
+                clearBtn.classList.toggle('hidden', buildsUI.searchQuery.length === 0);
+            }
+            renderHeroesGrid();
+        }
+
+        function clearHeroSearch() {
+            triggerHaptic('light');
+            const input = document.getElementById('hero-search-input');
+            if (input) input.value = '';
+            buildsUI.searchQuery = '';
+            document.getElementById('hero-search-clear')?.classList.add('hidden');
+            renderHeroesGrid();
+        }
+
+        function getHeroMonogram(name) {
+            const clean = String(name || '').replace(/[^a-zA-Z0-9\s]/g, '').trim();
+            const parts = clean.split(/\s+/).filter(Boolean);
+            if (parts.length >= 2) {
+                return (parts[0][0] + parts[1][0]).toUpperCase();
+            }
+            return clean.slice(0, 2).toUpperCase() || 'DL';
+        }
+
+        function renderHeroEmblem(hero, sizeClass = 'w-12 h-12') {
+            const monogram = getHeroMonogram(hero.name);
+            return `
+                <div class="${sizeClass} rounded-xl bg-deadlock-bg border border-deadlock-border flex items-center justify-center relative overflow-hidden shrink-0">
+                    <svg class="w-full h-full opacity-20 absolute inset-0" viewBox="0 0 64 64" fill="none">
+                        <circle cx="32" cy="32" r="24" stroke="#1C1C1B" stroke-width="2"/>
+                        <line x1="32" y1="2" x2="32" y2="62" stroke="#1C1C1B" stroke-width="1.5"/>
+                        <line x1="2" y1="32" x2="62" y2="32" stroke="#1C1C1B" stroke-width="1.5"/>
+                    </svg>
+                    <span class="font-display text-xs font-bold tracking-wider text-deadlock-text relative z-10">${monogram}</span>
+                </div>
+            `;
+        }
+
+        function renderHeroesGrid() {
+            const grid = document.getElementById('heroes-grid');
+            if (!grid) return;
+
+            const q = buildsUI.searchQuery;
+            const filtered = buildsData.heroes.filter(h =>
+                !q || h.name.toLowerCase().includes(q) || h.id.includes(q)
+            );
+
+            if (filtered.length === 0) {
+                grid.className = 'flex flex-col';
+                grid.innerHTML = `
+                    <div class="p-6 rounded-2xl bg-deadlock-btn border border-deadlock-border text-center">
+                        <p class="text-xs font-semibold text-deadlock-text">Герой не найден</p>
+                        <p class="text-[11px] text-deadlock-muted mt-1">Попробуйте изменить поисковый запрос.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.className = 'grid grid-cols-4 gap-2 animate-fade-up delay-2';
+            grid.innerHTML = filtered.map(hero => {
+                const hasStages = hero.build && Array.isArray(hero.build.stages) && hero.build.stages.length > 0;
+                return `
+                    <button 
+                        type="button"
+                        onclick="openHeroBuilds('${hero.id}')"
+                        class="menu-btn p-2 rounded-2xl bg-deadlock-btn hover:bg-deadlock-btnHover border border-deadlock-border flex flex-col items-center text-center gap-1.5 relative">
+                        ${hasStages ? '<span class="w-1.5 h-1.5 rounded-full bg-[#2E8540] absolute top-2 right-2 z-10" title="Есть подробная сетка предметов"></span>' : ''}
+                        ${renderHeroEmblem(hero, 'w-12 h-12')}
+                        <span class="text-[10px] font-semibold text-deadlock-text leading-tight line-clamp-1 w-full">
+                            ${hero.name}
+                        </span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function openHeroBuilds(heroId) {
+            triggerHaptic('medium');
+            if (currentRoute !== 'builds') {
+                currentRoute = 'builds';
+                ['home', 'invite', 'meta', 'matchups', 'support'].forEach(v => document.getElementById(`view-${v}`)?.classList.add('hidden'));
+                document.getElementById('view-builds')?.classList.remove('hidden');
+                const subtitle = document.getElementById('header-subtitle');
+                if (subtitle) subtitle.textContent = 'Раздел • Pro-билды героев';
+            }
+            buildsUI.selectedHeroId = heroId;
+            buildsUI.isEditingLink = false;
+            renderBuildsSection();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function toggleEditBuildLink() {
+            triggerHaptic('light');
+            buildsUI.isEditingLink = !buildsUI.isEditingLink;
+            renderHeroDetail();
+        }
+
+        function saveCustomBuildLink(heroId) {
+            const hero = buildsData.heroes.find(h => h.id === heroId);
+            if (!hero) return;
+
+            const input = document.getElementById('custom-build-url-input');
+            const rawUrl = (input?.value || '').trim();
+
+            if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) {
+                triggerHaptic('warning');
+                showToast('Некорректная ссылка', 'Введите полный URL, начинающийся с https://');
+                return;
+            }
+
+            hero.build.url = rawUrl;
+            buildsUI.isEditingLink = false;
+            saveBuildsCache(buildsData);
+            triggerHaptic('success');
+            renderHeroDetail();
+            showToast('Ссылка сохранена', `Обновлена ссылка на билд для ${hero.name}.`);
+        }
+
+        function resetHeroBuildToDefault(heroId) {
+            const hero = buildsData.heroes.find(h => h.id === heroId);
+            if (!hero) return;
+            const base = VERIFIED_HEROES_ROSTER.find(h => h.id === heroId);
+            if (base) {
+                hero.build = getDefaultHeroBuild(base);
+                buildsUI.isEditingLink = false;
+                saveBuildsCache(buildsData);
+                triggerHaptic('light');
+                renderHeroDetail();
+                showToast('Сброшено', 'Восстановлена базовая ссылка deadlocklabs.gg.');
+            }
+        }
+
+        function getCategoryBadgeStyle(cat) {
+            if (cat === 'vitality') {
+                return { bg: 'bg-[#2E8540]/12 border-[#2E8540]/35', dot: 'bg-[#2E8540]' };
+            }
+            if (cat === 'spirit') {
+                return { bg: 'bg-[#7B42BC]/12 border-[#7B42BC]/35', dot: 'bg-[#7B42BC]' };
+            }
+            return { bg: 'bg-[#D97724]/12 border-[#D97724]/35', dot: 'bg-[#D97724]' };
+        }
+
+        function renderHeroDetail() {
+            const container = document.getElementById('hero-detail-content');
+            const badge = document.getElementById('hero-detail-badge');
+            if (!container) return;
+
+            const hero = buildsData.heroes.find(h => h.id === buildsUI.selectedHeroId);
+            if (!hero) return;
+
+            if (badge) {
+                badge.textContent = `Eternus WR • ${hero.winrate} (${hero.eternusMatches || '—'} игр)`;
+            }
+
+            const build = hero.build;
+            const buildUrl = build?.url || `https://deadlocklabs.gg/builds/pro/${hero.id}/`;
+            const hasStages = build && Array.isArray(build.stages) && build.stages.length > 0;
+
+            container.innerHTML = `
+                <div class="p-4 rounded-2xl bg-deadlock-btn border border-deadlock-border flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        ${renderHeroEmblem(hero, 'w-14 h-14')}
+                        <div class="min-w-0">
+                            <h2 class="font-display text-xl font-bold uppercase tracking-wide text-deadlock-text leading-tight truncate">
+                                ${hero.name}
+                            </h2>
+                            <p class="text-xs text-deadlock-muted mt-0.5 truncate">
+                                ${build?.author || 'Deadlock Labs • Eternus'}
+                            </p>
+                            <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                <span class="px-2 py-0.5 rounded bg-deadlock-bg border border-deadlock-border text-[10px] font-semibold text-deadlock-text">
+                                    Eternus ${hero.winrate} (${hero.eternusTier || '—'})
+                                </span>
+                                ${hero.globalWinrate ? `
+                                    <span class="px-2 py-0.5 rounded bg-deadlock-bg border border-deadlock-border text-[10px] font-medium text-deadlock-muted">
+                                        All ${hero.globalWinrate}
+                                    </span>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-deadlock-btn border border-deadlock-border flex flex-col gap-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-display text-[11px] font-bold uppercase tracking-wider text-deadlock-muted">
+                            Ссылка на сборку
+                        </span>
+                        <button 
+                            type="button"
+                            onclick="toggleEditBuildLink()"
+                            class="text-[11px] font-semibold text-deadlock-text underline underline-offset-2">
+                            ${buildsUI.isEditingLink ? 'Отмена' : 'Изменить ссылку'}
+                        </button>
+                    </div>
+
+                    ${buildsUI.isEditingLink ? `
+                        <div class="flex flex-col gap-2">
+                            <input 
+                                type="url"
+                                id="custom-build-url-input"
+                                value="${buildUrl}"
+                                placeholder="https://deadlocklabs.gg/builds/..."
+                                class="w-full px-3 py-2 rounded-xl bg-deadlock-bg border border-deadlock-border text-xs text-deadlock-text focus:outline-none focus:border-deadlock-text">
+                            <div class="flex items-center gap-2">
+                                <button 
+                                    type="button"
+                                    onclick="saveCustomBuildLink('${hero.id}')"
+                                    class="menu-btn flex-1 py-2 rounded-xl bg-deadlock-text text-deadlock-bg text-xs font-semibold">
+                                    Сохранить
+                                </button>
+                                <button 
+                                    type="button"
+                                    onclick="resetHeroBuildToDefault('${hero.id}')"
+                                    class="menu-btn px-3 py-2 rounded-xl bg-deadlock-bg border border-deadlock-border text-xs font-semibold text-deadlock-muted">
+                                    Сброс
+                                </button>
+                            </div>
+                        </div>
+                    ` : `
+                        <div class="flex items-center gap-2">
+                            <a 
+                                href="${buildUrl}" 
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                class="menu-btn flex-1 py-2.5 px-3 rounded-xl bg-deadlock-text text-deadlock-bg text-xs font-semibold flex items-center justify-center gap-1.5 truncate">
+                                <span class="truncate">Открыть на Deadlock Labs</span>
+                                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                                    <polyline points="15 3 21 3 21 9"></polyline>
+                                    <line x1="10" y1="14" x2="21" y2="3"></line>
+                                </svg>
+                            </a>
+                            <button 
+                                type="button"
+                                onclick="copyText('${buildUrl}')"
+                                title="Скопировать ссылку"
+                                class="menu-btn px-3 py-2.5 rounded-xl bg-deadlock-bg hover:bg-deadlock-surface border border-deadlock-border text-deadlock-text shrink-0">
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    `}
+                </div>
+
+                <div class="flex items-center justify-between px-1 text-[10px] text-deadlock-muted">
+                    <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#D97724]"></span>Weapon</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#2E8540]"></span>Vitality</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#7B42BC]"></span>Spirit</span>
+                </div>
+
+                ${hasStages ? build.stages.map(stage => `
+                    <div class="rounded-2xl bg-deadlock-btn border border-deadlock-border overflow-hidden">
+                        <div class="px-3.5 py-2 bg-deadlock-surface border-b border-deadlock-border flex items-center justify-between">
+                            <h3 class="font-display text-xs font-bold uppercase tracking-wider text-deadlock-text">
+                                ${stage.title}
+                            </h3>
+                            <span class="text-[10px] font-semibold text-deadlock-muted">
+                                ${stage.items.length} предм.
+                            </span>
+                        </div>
+                        <div class="p-2.5 grid grid-cols-3 gap-2">
+                            ${stage.items.map(item => {
+                                const st = getCategoryBadgeStyle(item.cat);
+                                return `
+                                    <div class="p-2 rounded-xl border ${st.bg} flex flex-col justify-between min-h-[62px] relative">
+                                        <div class="flex items-center justify-between gap-1 mb-1">
+                                            <span class="w-2 h-2 rounded-full ${st.dot} shrink-0"></span>
+                                            ${item.active ? '<span class="px-1 py-0.2 rounded bg-deadlock-text text-deadlock-bg font-display text-[8px] font-bold tracking-wider">ACTIVE</span>' : ''}
+                                        </div>
+                                        <div class="text-[11px] font-bold text-deadlock-text leading-tight">
+                                            ${item.name}
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `).join('') : `
+                    <div class="p-5 rounded-2xl bg-deadlock-btn border border-deadlock-border text-center">
+                        <p class="font-display text-xs font-bold uppercase tracking-wide text-deadlock-text">
+                            Сетка предметов доступна по ссылке
+                        </p>
+                        <p class="text-[11px] text-deadlock-muted mt-1.5 leading-relaxed">
+                            Для <strong>${hero.name}</strong> открыта прямая ссылка на актуальный Pro Build выше.
+                        </p>
+                    </div>
+                `}
+            `;
+        }
+
+        // ==================== МЕТОВЫЕ ПЕРСОНАЖИ ====================
+        function parseWinrateNum(wrStr) {
+            const num = parseFloat(String(wrStr || '0').replace('%', ''));
+            return Number.isFinite(num) ? num : 0;
+        }
+
+        function getTierMetaInfo(tierKey, isGlobal = false) {
+            const map = {
+                S: { key: 'S', label: 'S-Tier', desc: isGlobal ? 'Лидеры ранкеда (Tracklock)' : 'Главная мета Eternus (Deadlock Labs)', badgeBg: 'bg-[#1C1C1B] text-[#F6F4EE]' },
+                A: { key: 'A', label: 'A-Tier', desc: isGlobal ? 'Сильные метовые пики' : 'Выше среднего в Eternus', badgeBg: 'bg-[#2E8540] text-white' },
+                B: { key: 'B', label: 'B-Tier', desc: isGlobal ? 'Сбалансированные герои' : 'Сбалансированный тир Eternus', badgeBg: 'bg-[#D6D3CB] text-[#1C1C1B]' },
+                C: { key: 'C', label: 'C-Tier', desc: isGlobal ? 'Ситуативные пики' : 'Ниже среднего в Eternus', badgeBg: 'bg-[#ECEAE3] text-[#6B6963] border border-[#D6D3CB]' },
+                D: { key: 'D', label: 'D-Tier', desc: isGlobal ? 'Слабые в текущем патче' : 'Аутсайдеры патча в Eternus', badgeBg: 'bg-[#ECEAE3] text-[#6B6963] border border-[#D6D3CB]' }
+            };
+            return map[tierKey] || map.B;
+        }
+
+        function setMetaSource(src) {
+            triggerHaptic('light');
+            metaUI.source = src;
+            metaUI.tierFilter = 'ALL';
+            renderMetaSection();
+        }
+
+        function setMetaTierFilter(tierKey) {
+            triggerHaptic('light');
+            metaUI.tierFilter = tierKey;
+            renderMetaSection();
+        }
+
+        function toggleMetaSort() {
+            triggerHaptic('light');
+            metaUI.sortBy = metaUI.sortBy === 'winrate' ? 'name' : 'winrate';
+            renderMetaSection();
+        }
+
+        function renderMetaSection() {
+            const top3El = document.getElementById('meta-top3-card');
+            const filtersEl = document.getElementById('meta-tier-filters');
+            const listEl = document.getElementById('meta-tier-list');
+            const sortLabelEl = document.getElementById('meta-sort-label');
+            const srcEternusBtn = document.getElementById('meta-src-eternus');
+            const srcAllBtn = document.getElementById('meta-src-all');
+            const srcBadge = document.getElementById('meta-source-badge');
+            if (!top3El || !filtersEl || !listEl) return;
+
+            const isGlobal = metaUI.source === 'all';
+
+            if (srcBadge) srcBadge.textContent = isGlobal ? 'Tracklock • Все ранги' : 'Deadlock Labs • Eternus';
+            if (srcEternusBtn && srcAllBtn) {
+                srcEternusBtn.className = `menu-btn py-2 px-3 rounded-xl border text-center transition-all ${
+                    !isGlobal ? 'bg-deadlock-text text-deadlock-bg border-deadlock-text shadow-sm' : 'bg-deadlock-btn hover:bg-deadlock-btnHover text-deadlock-text border-deadlock-border'
+                }`;
+                srcAllBtn.className = `menu-btn py-2 px-3 rounded-xl border text-center transition-all ${
+                    isGlobal ? 'bg-deadlock-text text-deadlock-bg border-deadlock-text shadow-sm' : 'bg-deadlock-btn hover:bg-deadlock-btnHover text-deadlock-text border-deadlock-border'
+                }`;
+            }
+
+            const enriched = buildsData.heroes.map(h => {
+                const activeWrStr = isGlobal ? (h.globalWinrate || h.winrate) : h.winrate;
+                const wrNum = parseWinrateNum(activeWrStr);
+                const rawTierKey = isGlobal ? (h.globalTier || 'B') : (h.eternusTier || 'B');
+                const subMetric = isGlobal ? `Pick ${h.pickRate || '—'}` : `PR ${h.eternusPickRate || '—'} • ${h.eternusMatches || '—'} игр`;
+                return { ...h, activeWrStr, wrNum, subMetric, tier: getTierMetaInfo(rawTierKey, isGlobal) };
+            });
+
+            const top3 = [...enriched].sort((a, b) => b.wrNum - a.wrNum).slice(0, 3);
+
+            top3El.innerHTML = `
+                <div class="p-3.5 rounded-2xl bg-deadlock-btn border border-deadlock-border">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <span class="font-display text-xs font-bold uppercase tracking-wider text-deadlock-text">
+                            ${isGlobal ? 'Топ-3 ранкеда (Все ранги)' : 'Топ-3 по Win Rate (Eternus)'}
+                        </span>
+                        <span class="text-[10px] text-deadlock-muted">Нажми для билда</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        ${top3.map((hero, idx) => `
+                            <button 
+                                type="button"
+                                onclick="openHeroBuilds('${hero.id}')"
+                                class="menu-btn p-2.5 rounded-xl bg-deadlock-bg hover:bg-deadlock-surface border border-deadlock-border flex flex-col items-center text-center gap-1">
+                                <div class="relative">
+                                    ${renderHeroEmblem(hero)}
+                                    <span class="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-deadlock-text text-deadlock-bg font-display text-[10px] font-bold flex items-center justify-center shadow-sm z-10">
+                                        #${idx + 1}
+                                    </span>
+                                </div>
+                                <span class="text-[11px] font-bold text-deadlock-text line-clamp-1 w-full mt-0.5">${hero.name}</span>
+                                <span class="font-display text-xs font-bold text-[#2E8540]">${hero.activeWrStr}</span>
+                                <span class="text-[9px] text-deadlock-muted">${isGlobal ? hero.subMetric : `${hero.eternusMatches} матчей`}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+
+            const filterOptions = [
+                { key: 'ALL', label: `Все (${enriched.length})` },
+                { key: 'S', label: `S (${enriched.filter(h => h.tier.key === 'S').length})` },
+                { key: 'A', label: `A (${enriched.filter(h => h.tier.key === 'A').length})` },
+                { key: 'B', label: `B (${enriched.filter(h => h.tier.key === 'B').length})` },
+                { key: 'C', label: `C (${enriched.filter(h => h.tier.key === 'C').length})` },
+                { key: 'D', label: `D (${enriched.filter(h => h.tier.key === 'D').length})` }
+            ];
+
+            filtersEl.innerHTML = filterOptions.map(opt => {
+                const isActive = metaUI.tierFilter === opt.key;
+                return `
+                    <button 
+                        type="button"
+                        onclick="setMetaTierFilter('${opt.key}')"
+                        class="menu-btn px-2.5 py-1.5 rounded-xl border text-[11px] font-display font-semibold tracking-wide shrink-0 ${
+                            isActive ? 'bg-deadlock-text text-deadlock-bg border-deadlock-text' : 'bg-deadlock-btn text-deadlock-text border-deadlock-border hover:bg-deadlock-btnHover'
+                        }">
+                        ${opt.label}
+                    </button>
+                `;
+            }).join('');
+
+            if (sortLabelEl) sortLabelEl.textContent = metaUI.sortBy === 'winrate' ? 'По WR' : 'А–Я';
+
+            const tierOrder = ['S', 'A', 'B', 'C', 'D'];
+            const visibleTiers = metaUI.tierFilter === 'ALL' ? tierOrder : [metaUI.tierFilter];
+
+            listEl.innerHTML = visibleTiers.map(tierKey => {
+                let heroesInTier = enriched.filter(h => h.tier.key === tierKey);
+                if (metaUI.sortBy === 'winrate') {
+                    heroesInTier.sort((a, b) => b.wrNum - a.wrNum);
+                } else {
+                    heroesInTier.sort((a, b) => a.name.localeCompare(b.name));
+                }
+
+                if (!heroesInTier.length) return '';
+                const tierMeta = heroesInTier[0].tier;
+
+                return `
+                    <div class="rounded-2xl bg-deadlock-btn border border-deadlock-border overflow-hidden">
+                        <div class="px-3.5 py-2.5 bg-deadlock-surface border-b border-deadlock-border flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span class="px-2 py-0.5 rounded-md font-display text-xs font-bold ${tierMeta.badgeBg}">
+                                    ${tierMeta.label}
+                                </span>
+                                <span class="text-[11px] text-deadlock-muted">${tierMeta.desc}</span>
+                            </div>
+                            <span class="text-[11px] font-semibold text-deadlock-text">${heroesInTier.length}</span>
+                        </div>
+                        <div class="divide-y divide-deadlock-border/70">
+                            ${heroesInTier.map(hero => {
+                                const wrColor = hero.wrNum >= 51.5 ? 'text-[#2E8540]' : (hero.wrNum < 48 ? 'text-deadlock-muted' : 'text-deadlock-text');
+                                const barWidth = Math.max(20, Math.min(100, Math.round((hero.wrNum - 35) * 4)));
+                                return `
+                                    <button 
+                                        type="button"
+                                        onclick="openHeroBuilds('${hero.id}')"
+                                        class="w-full px-3.5 py-2.5 hover:bg-deadlock-btnHover/70 transition-colors flex items-center justify-between gap-3 text-left">
+                                        <div class="flex items-center gap-3 min-w-0">
+                                            ${renderHeroEmblem(hero)}
+                                            <div class="min-w-0">
+                                                <div class="font-semibold text-xs text-deadlock-text truncate">${hero.name}</div>
+                                                <div class="flex items-center gap-2 mt-1">
+                                                    <div class="w-16 h-1.5 rounded-full bg-deadlock-bg border border-deadlock-border/60 overflow-hidden shrink-0">
+                                                        <div class="h-full bg-deadlock-text rounded-full" style="width: ${barWidth}%"></div>
+                                                    </div>
+                                                    <span class="text-[10px] text-deadlock-muted truncate">${hero.subMetric}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="flex items-center gap-2 shrink-0">
+                                            <div class="text-right">
+                                                <span class="font-display text-sm font-bold ${wrColor} block leading-none">${hero.activeWrStr}</span>
+                                                <span class="text-[10px] text-deadlock-muted block mt-0.5">${isGlobal ? 'All WR' : 'Eternus WR'}</span>
+                                            </div>
+                                            <svg class="w-4 h-4 text-deadlock-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                <polyline points="9 18 15 12 9 6"></polyline>
+                                            </svg>
+                                        </div>
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==================== ОЧЕРЕДЬ ИНВАЙТОВ ====================
+        function formatHoursLeft(expiresAt) {
+            const diffMs = Math.max(0, expiresAt - Date.now());
+            const hours = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60)));
+            return `${hours}ч`;
+        }
+
+        function switchInviteTab(tab) {
+            triggerHaptic('light');
+            state.activeTab = tab;
+            saveState();
+            renderInviteViewDom();
+        }
+
+        function renderInviteViewDom() {
+            const btnWant = document.getElementById('tab-btn-want');
+            const btnGive = document.getElementById('tab-btn-give');
+            const dotWant = document.getElementById('dot-want');
+            const dotGive = document.getElementById('dot-give');
+            const contentWant = document.getElementById('tab-content-want');
+            const contentGive = document.getElementById('tab-content-give');
+
+            const isWant = state.activeTab === 'want';
+
+            if (btnWant && btnGive) {
+                btnWant.className = `menu-btn p-3.5 rounded-2xl border text-left transition-all ${
+                    isWant ? 'bg-deadlock-text text-deadlock-bg border-deadlock-text shadow-sm' : 'bg-deadlock-btn hover:bg-deadlock-btnHover text-deadlock-text border-deadlock-border'
+                }`;
+                btnGive.className = `menu-btn p-3.5 rounded-2xl border text-left transition-all ${
+                    !isWant ? 'bg-deadlock-text text-deadlock-bg border-deadlock-text shadow-sm' : 'bg-deadlock-btn hover:bg-deadlock-btnHover text-deadlock-text border-deadlock-border'
+                }`;
+            }
+
+            if (dotWant) dotWant.className = `w-2 h-2 rounded-full ${isWant ? 'bg-deadlock-bg' : 'bg-deadlock-muted/40'}`;
+            if (dotGive) dotGive.className = `w-2 h-2 rounded-full ${!isWant ? 'bg-deadlock-bg' : 'bg-deadlock-muted/40'}`;
+
+            if (isWant) {
+                contentWant?.classList.remove('hidden');
+                contentGive?.classList.add('hidden');
+                contentGive?.classList.remove('flex');
+            } else {
+                contentWant?.classList.add('hidden');
+                contentGive?.classList.remove('hidden');
+                contentGive?.classList.add('flex');
+            }
+
+            const totalActive = state.queue.filter(q => q.status === 'open' || q.status === 'claimed' || q.status === 'sent').length;
+            const badge = document.getElementById('queue-count-badge');
+            if (badge) badge.textContent = `${totalActive} ${pluralizePlayers(totalActive)}`;
+
+            renderWantArea();
+            renderGiveList();
+            renderLeaderboard();
+        }
+
+        function renderWantArea() {
+            const area = document.getElementById('want-dynamic-area');
+            if (!area) return;
+
+            const req = state.myRequest;
+            if (!req) {
+                area.innerHTML = `
+                    <div class="p-4 rounded-2xl bg-deadlock-btn border border-deadlock-border flex flex-col gap-3">
+                        <div>
+                            <h3 class="font-display text-base font-bold uppercase tracking-wide text-deadlock-text">
+                                Встать в живую очередь
+                            </h3>
+                            <p class="text-xs text-deadlock-muted mt-0.5 leading-relaxed">
+                                Укажите ваш код друга из Steam — заявка сразу попадёт в очередь для помощников.
+                            </p>
+                        </div>
+
+                        <div class="flex gap-2">
+                            <input 
+                                type="text"
+                                inputmode="numeric"
+                                id="steam-code-input"
+                                placeholder="Введите ваш код друга Steam"
+                                class="flex-1 px-3.5 py-2.5 rounded-xl bg-deadlock-bg border border-deadlock-border text-sm font-semibold text-deadlock-text placeholder:text-deadlock-muted/60 focus:outline-none focus:border-deadlock-text">
+                            <button 
+                                type="button"
+                                onclick="pasteSteamCode()"
+                                class="menu-btn px-3 py-2.5 rounded-xl bg-deadlock-bg hover:bg-deadlock-surface border border-deadlock-border text-xs font-semibold text-deadlock-text">
+                                Вставить
+                            </button>
+                        </div>
+
+                        <button 
+                            type="button"
+                            onclick="submitInviteRequest()"
+                            class="menu-btn w-full py-3 rounded-xl bg-deadlock-text text-deadlock-bg font-display text-sm font-bold uppercase tracking-wider shadow-sm">
+                            Встать в очередь
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            if (req.status === 'confirmed') {
+                area.innerHTML = `
+                    <div class="p-4 rounded-2xl bg-deadlock-btn border border-deadlock-border flex flex-col gap-3 text-center">
+                        <div class="w-10 h-10 rounded-full bg-[#2E8540]/15 text-[#2E8540] flex items-center justify-center mx-auto">
+                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="font-display text-base font-bold uppercase tracking-wide text-deadlock-text">
+                                Инвайт подтверждён!
+                            </h3>
+                            <p class="text-xs text-deadlock-muted mt-1 leading-relaxed">
+                                Вы получили доступ в Deadlock от <strong>${req.helperUsername || 'помощника'}</strong>. Проверьте уведомления в Steam.
+                            </p>
+                        </div>
+                        <button 
+                            type="button"
+                            onclick="resetMyRequest()"
+                            class="menu-btn w-full py-2.5 rounded-xl bg-deadlock-bg hover:bg-deadlock-surface border border-deadlock-border text-xs font-semibold text-deadlock-text">
+                            Создать новую заявку
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            const position = state.queue.filter(q => q.status === 'open').length;
+            const isSent = req.status === 'sent';
+
+            area.innerHTML = `
+                <div class="p-4 rounded-2xl bg-deadlock-btn border border-deadlock-border flex flex-col gap-3">
+                    <div class="flex items-center justify-between">
+                        <span class="px-2.5 py-1 rounded-lg bg-deadlock-bg border border-deadlock-border text-[11px] font-bold text-deadlock-text">
+                            ${isSent ? 'Приглашение отправлено!' : `Позиция в очереди: #${Math.max(1, position)}`}
+                        </span>
+                        <span class="text-[11px] text-deadlock-muted">
+                            Таймер: ${formatHoursLeft(req.expiresAt)}
+                        </span>
+                    </div>
+
+                    <div class="p-3 rounded-xl bg-deadlock-bg/80 border border-deadlock-border/80 flex items-center justify-between">
+                        <div>
+                            <span class="text-[10px] uppercase tracking-wider text-deadlock-muted block">Ваш код Steam</span>
+                            <span class="font-display text-base font-bold text-deadlock-text">${req.steamCode}</span>
+                        </div>
+                        <button 
+                            type="button"
+                            onclick="copyText('${req.steamCode}')"
+                            class="menu-btn px-2.5 py-1.5 rounded-lg bg-deadlock-btn border border-deadlock-border text-[11px] font-semibold text-deadlock-text">
+                            Копировать
+                        </button>
+                    </div>
+
+                    ${isSent ? `
+                        <div class="p-3 rounded-xl bg-[#2E8540]/10 border border-[#2E8540]/30 text-xs text-deadlock-text leading-relaxed">
+                            Игрок <strong>${req.helperUsername || 'помощник'}</strong> отметил отправку инвайта в Steam. Подтвердите, когда получите доступ!
+                        </div>
+                        <button 
+                            type="button"
+                            onclick="confirmInviteReceived()"
+                            class="menu-btn w-full py-3 rounded-xl bg-[#2E8540] text-white font-display text-sm font-bold uppercase tracking-wider">
+                            Подтвердить получение
+                        </button>
+                    ` : `
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] text-deadlock-muted">
+                                Ожидаем отправку инвайта помощником в Steam
+                            </span>
+                            <button 
+                                type="button"
+                                onclick="cancelMyRequest()"
+                                class="menu-btn px-3.5 py-2 rounded-xl bg-deadlock-bg hover:bg-deadlock-surface border border-deadlock-border text-xs font-semibold text-deadlock-muted shrink-0">
+                                Отменить заявку
+                            </button>
+                        </div>
+                    `}
+                </div>
+            `;
+        }
+
+        function renderGiveList() {
+            const listEl = document.getElementById('give-queue-list');
+            if (!listEl) return;
+
+            if (state.queue.length === 0) {
+                listEl.innerHTML = `
+                    <div class="p-5 rounded-2xl bg-deadlock-btn border border-deadlock-border text-center text-xs text-deadlock-muted">
+                        Активных заявок в очереди сейчас нет.
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = state.queue.map(item => {
+                const isMineClaim = item.claimedByTgId === currentUserId || item.claimedBy === currentUser;
+                const isOpen = item.status === 'open';
+                const isClaimed = item.status === 'claimed';
+                const isSent = item.status === 'sent';
+
+                return `
+                    <div class="p-3.5 rounded-2xl bg-deadlock-btn border border-deadlock-border flex flex-col gap-2.5">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <span class="font-semibold text-xs text-deadlock-text block">${item.username}</span>
+                                <span class="text-[11px] text-deadlock-muted">Код Steam: <strong class="text-deadlock-text">${item.steamCode}</strong></span>
+                            </div>
+                            <span class="text-[10px] px-2 py-0.5 rounded bg-deadlock-bg border border-deadlock-border text-deadlock-muted">
+                                ${formatHoursLeft(item.expiresAt)}
+                            </span>
+                        </div>
+
+                        ${isOpen ? `
+                            <button 
+                                type="button"
+                                onclick="claimRequest('${item.id}')"
+                                class="menu-btn w-full py-2.5 rounded-xl bg-deadlock-text text-deadlock-bg font-display text-xs font-bold uppercase tracking-wider">
+                                Взял в работу
+                            </button>
+                        ` : ''}
+
+                        ${isClaimed && isMineClaim ? `
+                            <div class="flex items-center gap-2">
+                                <button 
+                                    type="button"
+                                    onclick="copyText('${item.steamCode}')"
+                                    class="menu-btn px-3 py-2 rounded-xl bg-deadlock-bg border border-deadlock-border text-xs font-semibold text-deadlock-text">
+                                    Код
+                                </button>
+                                <button 
+                                    type="button"
+                                    onclick="markInviteSent('${item.id}')"
+                                    class="menu-btn flex-1 py-2 rounded-xl bg-[#2E8540] text-white text-xs font-semibold">
+                                    Инвайт отправлен
+                                </button>
+                                <button 
+                                    type="button"
+                                    onclick="releaseRequest('${item.id}')"
+                                    class="menu-btn px-2.5 py-2 rounded-xl bg-deadlock-bg border border-deadlock-border text-xs text-deadlock-muted">
+                                    ×
+                                </button>
+                            </div>
+                        ` : ''}
+
+                        ${isClaimed && !isMineClaim ? `
+                            <div class="py-1.5 px-2.5 rounded-xl bg-deadlock-bg/70 border border-deadlock-border text-[11px] text-deadlock-muted">
+                                В работе у <strong>${item.claimedBy || 'помощника'}</strong>
+                            </div>
+                        ` : ''}
+
+                        ${isSent ? `
+                            <div class="py-1.5 px-2.5 rounded-xl bg-[#2E8540]/10 border border-[#2E8540]/30 text-[11px] text-deadlock-text">
+                                Инвайт отправлен (${item.claimedBy || 'помощник'}) — ждём подтверждения новичка
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderLeaderboard() {
+            const el = document.getElementById('leaderboard-list');
+            if (!el) return;
+            const sorted = [...state.helpers]
+                .filter(h => (h.count || 0) > 0)
+                .sort((a, b) => b.count - a.count)
+                .slice(0, 5);
+
+            if (sorted.length === 0) {
+                el.innerHTML = `
+                    <div class="py-2 px-2.5 rounded-lg bg-deadlock-bg/70 border border-deadlock-border/60 text-[11px] text-deadlock-muted text-center">
+                        Подтверждённых инвайтов пока нет.
+                    </div>
+                `;
+                return;
+            }
+
+            el.innerHTML = sorted.map((h, idx) => `
+                <div class="flex items-center justify-between py-1.5 px-2.5 rounded-lg bg-deadlock-bg/70 border border-deadlock-border/60 text-xs">
+                    <div class="flex items-center gap-2">
+                        <span class="font-display font-bold text-deadlock-muted w-4">#${idx + 1}</span>
+                        <span class="font-semibold text-deadlock-text">${h.username}</span>
+                    </div>
+                    <span class="font-display text-[11px] font-bold text-deadlock-text">
+                        ${h.count} инвайтов
+                    </span>
+                </div>
+            `).join('');
+        }
+
+        function submitInviteRequest() {
+            const input = document.getElementById('steam-code-input');
+            const code = (input?.value || '').replace(/\D/g, '');
+            if (code.length < 5) {
+                triggerHaptic('medium');
+                showToast('Некорректный код', 'Введите цифровой код друга Steam (минимум 5 цифр).');
+                return;
+            }
+            const now = Date.now();
+            const newId = 'req_' + now;
+            state.myRequest = {
+                id: newId,
+                steamCode: code,
+                status: 'waiting',
+                helperUsername: null,
+                createdAt: now,
+                expiresAt: now + 1000 * 60 * 60 * 48
+            };
+            state.queue.unshift({
+                id: newId,
+                requesterTgId: currentUserId,
+                username: currentUser,
+                steamCode: code,
+                status: 'open',
+                claimedByTgId: null,
+                claimedBy: null,
+                claimedAt: null,
+                createdAt: now,
+                expiresAt: now + 1000 * 60 * 60 * 48
+            });
+            saveState();
+            renderInviteViewDom();
+            showToast('Заявка отправлена', 'Она появилась на вкладке «Могу пригласить».');
+        }
+
+        function confirmInviteReceived() {
+            if (!state.myRequest) return;
+            const helperName = state.myRequest.helperUsername;
+            state.queue = state.queue.filter(q => q.id !== state.myRequest.id);
+            state.myRequest.status = 'confirmed';
+            if (helperName) {
+                let helper = state.helpers.find(h => h.username === helperName);
+                if (!helper) {
+                    helper = { tgId: helperName, username: helperName, count: 0 };
+                    state.helpers.push(helper);
+                }
+                helper.count += 1;
+            }
+            saveState();
+            renderInviteViewDom();
+            showToast('Инвайт подтверждён', 'Рейтинг помощника обновлён.');
+        }
+
+        function cancelMyRequest() {
+            if (state.myRequest) {
+                state.queue = state.queue.filter(q => q.id !== state.myRequest.id);
+            }
+            state.myRequest = null;
+            saveState();
+            renderInviteViewDom();
+            showToast('Заявка удалена', 'Вы вышли из очереди.');
+        }
+
+        function resetMyRequest() {
+            state.myRequest = null;
+            saveState();
+            renderInviteViewDom();
+        }
+
+        function claimRequest(id) {
+            const item = state.queue.find(q => q.id === id);
+            if (!item) return;
+            item.status = 'claimed';
+            item.claimedByTgId = currentUserId;
+            item.claimedBy = currentUser;
+            saveState();
+            renderInviteViewDom();
+            showToast('Заявка закреплена за вами', 'Скопируйте код и отправьте инвайт в Steam.');
+        }
+
+        function releaseRequest(id) {
+            const item = state.queue.find(q => q.id === id);
+            if (!item) return;
+            item.status = 'open';
+            item.claimedByTgId = null;
+            item.claimedBy = null;
+            saveState();
+            renderInviteViewDom();
+            showToast('Заявка возвращена', 'Она снова доступна другим помощникам.');
+        }
+
+        function markInviteSent(id) {
+            const item = state.queue.find(q => q.id === id);
+            if (!item) return;
+            item.status = 'sent';
+            if (state.myRequest && state.myRequest.id === id) {
+                state.myRequest.status = 'sent';
+                state.myRequest.helperUsername = currentUser;
+            }
+            saveState();
+            renderInviteViewDom();
+            showToast('Статус обновлён', 'Ждём подтверждения получения от новичка.');
+        }
+
+        async function pasteSteamCode() {
+            try {
+                const text = await navigator.clipboard.readText();
+                const digits = text.replace(/\D/g, '');
+                const input = document.getElementById('steam-code-input');
+                if (input && digits) {
+                    input.value = digits;
+                    showToast('Код вставлен', `Код друга: ${digits}`);
+                } else {
+                    showToast('Буфер пуст', 'Скопируйте цифровой код друга Steam и попробуйте снова.');
+                }
+            } catch (e) {
+                showToast('Нет доступа к буферу', 'Вставьте код друга Steam вручную в поле ввода.');
+            }
+        }
+
+        function copyText(text) {
+            triggerHaptic('light');
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Скопировано в буфер', `Значение ${text} готово к вставке.`);
+            } catch (e) {
+                showToast('Ошибка копирования', `Скопируйте вручную: ${text}`);
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function pluralizePlayers(n) {
+            const mod10 = n % 10;
+            const mod100 = n % 100;
+            if (mod10 === 1 && mod100 !== 11) return 'игрок';
+            if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return 'игрока';
+            return 'игроков';
+        }
+
+        function showToast(title, desc) {
+            const toast = document.getElementById('toast');
+            if (!toast) return;
+            document.getElementById('toast-title').textContent = title;
+            document.getElementById('toast-desc').textContent = desc;
+
+            toast.classList.remove('opacity-0', 'translate-y-4');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-4');
+            }, 2600);
+        }
+    </script>
+</body>
+</html>
